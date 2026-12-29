@@ -8,12 +8,13 @@ public partial class Shell {
         var top=H(Square("ShieldCheckmark",vm.Protected?Green:Orange,54).Space(r:17),
             V(T("防直连"+vm.Protection,20,Ink,640),T($"已匹配 {s.Covered} / {s.Total} 条规则   ·   Windows 防火墙"+(s.Firewall?"已启用":"状态待确认"),13.5,Soft).Space(t:6)).Mid());
         Put(Card(top));
+        if(!render&&scan!=null&&(!scan.Info.Firewall||CodexPaths().Any(f=>!scan.Rules.Contains(f))))Put(Card(Pair(T("Codex 防直连",15,Ink,600),Btn("配置缺失规则",null,()=>GuideRules()))));
         var box=V(T("出站规则",17,Ink,630).Space(b:13));
         var paths=vm.Demo?new List<string>{@"Codex\app\ChatGPT.exe",@"Codex\app\Codex.exe",@"Codex\bin\codex.exe",@"Applications\Code.exe"}:scan?.Paths??[];
         foreach(string path in paths){
             bool ok=vm.Demo?demoPaths.Contains(path):scan!.Rules.Contains(path);
             bool ours=vm.Demo?path.EndsWith("Code.exe"):ok&&OwnRule(path);
-            var status=H(Chip(!ok?"未配置":ours?"已匹配":"原版规则",ok?Green:Orange));
+            var status=H(Chip(!ok?"未配置":ours?"已匹配":"已有规则",ok?Green:Orange));
             if(!ok||ours)status.Children.Add(Btn(ok?"移除":"添加",null,()=>ChangeRule(path,ok),plain:true,color:ok?Red:Blue).Space(l:14));
             var caption=V(T(Path.GetFileName(path),14.5,Ink,600),T(path,12.5,Soft).Space(t:4));caption.ToolTip=path;
             box.Children.Add(Rule());box.Children.Add(Pair(caption.Space(r:15),status).Space(t:13,b:13));
@@ -104,17 +105,24 @@ public partial class Shell {
         }
         Section("通用",
             ("外观","应用于所有页面",Seg(["浅色","深色"],Dark?1:0,i=>{if((i==1)!=Dark)Theme();})),
-            ("本机配置","查找应用、原版启动器和 v2rayN，保留已有应用",Btn("重新扫描",null,async ()=>await Discover())),
+            ("本机配置","查找应用和本机代理，保留手动设置",Btn("重新扫描",null,async ()=>await Discover())),
             ("软件更新",updateNote,Btn(updating?"请稍候…":"检查更新",null,CheckUpdate)),
             ("关闭时收至系统托盘","在后台继续监控，右键托盘图标可退出",Toggle(c.Tray,()=>{c.Tray=!c.Tray;Save("托盘设置已更新");},"收至托盘")));
         Section("监控与守护",
             ("定时测速","定期通过当前代理访问 Codex 接口",Toggle(c.Monitoring,ToggleMonitor,"开启定时测速")),
             ("测速间隔","本机连接状态每 15 秒检查一次",Seg(["30 秒","1 分钟","5 分钟"],Array.IndexOf(new[]{30,60,300},c.Interval),i=>{c.Interval=new[]{30,60,300}[i];due=DateTime.MinValue;Save("已更改测速间隔");})),
             ("断开提醒","本地端口停止监听时通知我",Toggle(c.Alerts,()=>{c.Alerts=!c.Alerts;Save("已更改通知偏好");},"断开提醒")),
-            ("自动恢复 v2rayN","仅在已识别的 v2rayN 意外退出后尝试启动一次",Toggle(c.Recover,()=>{c.Recover=!c.Recover;Save("已更新自动恢复设置");},"自动恢复")));
-        void Browse(bool original){if(Pick() is string file){if(original)c.Original=file;else c.Client=file;Save("路径已保存");}}
-        Section("程序位置",
-            ("v2rayN",vm.Demo?"本地代理客户端":c.Client,Btn("选择文件","Folder",()=>Browse(false))),
-            ("原版启动器",vm.Demo?"Codex-v2rayN.exe":c.Original,Btn("选择文件","Folder",()=>Browse(true))));
+            ("自动恢复代理","仅尝试恢复已授权的代理客户端",Toggle(c.Recover,()=>{c.Recover=!c.Recover;Save("已更新自动恢复设置");},"自动恢复")));
+        void Browse(){
+            if(Pick() is not string file)return;
+            if(!ProxyDiscovery.CanStart(file)){Say("请选择受支持的代理客户端 EXE");return;}
+            c.Client=file;c.ApprovedClient=file;Save("已保存代理客户端");
+        }
+        Section("启动与代理",
+            ("自动识别端口","仅用于内置默认配置。通过 Codex 接口验证 HTTP 或 SOCKS5。",Toggle(ProxyDiscovery.Automatic(c,c.Profiles.FirstOrDefault(p=>p.Id=="default")??c.Selected()),()=>{
+                c.AutoProxy=!(c.AutoProxy??(c.Profiles.FirstOrDefault(p=>p.Id=="default")==new Profile("default","v2rayN",10808)));
+                Save("已更新端口识别设置");if(c.AutoProxy==true)_=Discover();
+            },"自动识别端口")),
+            ("代理客户端",string.IsNullOrEmpty(c.Client)?"未找到，支持 v2rayN、Clash 和 Mihomo":c.Client,Btn("选择文件","Folder",Browse)));
     }
 }

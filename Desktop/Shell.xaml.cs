@@ -34,7 +34,7 @@ public partial class Shell : Window {
             if(render){await RenderSet(args.Contains("--inspect"));return;}
             SetupTray();
             watcher=new Watcher(()=>Dispatcher.InvokeAsync(Tick).Task.Unwrap());await watcher.StartAsync(default);
-            if(!File.Exists(store!.PathName("settings.json")))await Discover();else await Refresh(false);
+            if(!File.Exists(store!.PathName("settings.json")))await Discover(true);else await Refresh(false);
         };
         SizeChanged+=(_,_)=>{Dialog.MaxHeight=Math.Max(350,ActualHeight-54);if(loaded&&small!=(ActualWidth<1030))Rebuild();};
         PreviewKeyDown+=(_,a)=>{

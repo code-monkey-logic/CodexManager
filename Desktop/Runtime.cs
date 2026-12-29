@@ -15,10 +15,10 @@ public partial class Shell {
                 Record("本地代理已停止监听",true);
                 if(vm.C.Alerts)tray?.ShowBalloonTip(3000,"Codex Manager","代理端口未监听，请检查代理客户端。",System.Windows.Forms.ToolTipIcon.Warning);
             }
-            if(before.Recognized&&before.V2&&!state.Info.V2&&cfg.Recover&&DateTime.Now>lastRecovery.AddMinutes(5)){
+            if(before.Recognized&&before.Listening&&!state.Info.Listening&&cfg.Recover&&DateTime.Now>lastRecovery.AddMinutes(5)){
                 lastRecovery=DateTime.Now;
-                if(File.Exists(cfg.Client)&&Path.GetFileName(cfg.Client).Equals("v2rayN.exe",StringComparison.OrdinalIgnoreCase)){
-                    StartFile(cfg.Client);Record("尝试恢复 v2rayN");
+                if(cfg.ApprovedClient==cfg.Client&&ProxyDiscovery.CanStart(cfg.Client)&&!starting){
+                    StartFile(cfg.Client);Record("尝试恢复代理客户端");
                 }
             }
             scan=state;vm.Info=state.Info;vm.Running=state.Running;vm.Counts=state.Counts;
@@ -66,37 +66,98 @@ public partial class Shell {
         if(!File.Exists(file)||!file.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))throw new IOException("请在设置中选择正确的程序位置。");
         using var process=Process.Start(new ProcessStartInfo(file){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(file)!});
     }
-    void Original(){
-        if(vm.Demo){Say("示例模式不会调用原版启动器");return;}
-        Confirm("使用原版启动器","原版将自行选择端口、检查或请求安装防火墙规则，并启动或激活 Codex。\n\n"+vm.C.Original,"打开原版",()=>{
-            HideForm();StartFile(vm.C.Original);Record("已调用原版启动器");});
+    void GuideRules(Target? resume=null){
+        if(!Complete(CodexPaths())){
+            Confirm("未找到完整的 Codex 安装","请先安装并打开一次 Codex，然后重新扫描。未更改任何规则。","查看状态",()=>Go(4));return;
+        }
+        if(scan!=null&&!scan.Info.Firewall){
+            Confirm("请检查 Windows 防火墙","请确认防火墙已启用且允许本地规则，然后刷新安全防护页。","查看状态",()=>Go(4));return;
+        }
+        Confirm("配置 Codex 防直连","将申请管理员权限，并列出缺少规则的 Codex 程序。确认后将阻止这些程序直接访问外网及局域网，只允许本机回环连接。规则退出后仍有效，可在安全防护页移除。","检查并配置",async ()=>{
+            HideForm();
+            try{
+                var info=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas"};
+                info.ArgumentList.Add("--protect-codex");
+                using var proc=Process.Start(info)!;await proc.WaitForExitAsync();
+                await Refresh(false);
+                if(proc.ExitCode!=0){Go(4);Say("未完成配置，请核对安全防护页");return;}
+                if(resume!=null&&vm.C.Apps.Contains(resume))StartTarget(resume);else Say("Codex 防直连已配置");
+            }catch(Exception ex){Say("未完成授权 · "+ex.Message);}
+        });
+    }
+    async Task<Profile?> Prepare(Target a,Profile p){
+        var cfg=vm.C;int rev=revision;
+        bool auto=ProxyDiscovery.Automatic(cfg,p);
+        if(Listening(p.Port)&&(!auto||ProxyDiscovery.Running(p.Port).Any(x=>x.Port==p.Port)))return p;
+        if(auto&&ProxyDiscovery.Running(p.Port).Count>0){
+            Say("正在验证代理端口…");
+            if(await ProxyDiscovery.Detect(p) is Profile found)return Use(found);
+        }
+        if(rev!=revision||cfg!=vm.C)return null;
+        var file=cfg.Client;
+        if(!ProxyDiscovery.CanStart(file)){
+            Confirm("未找到可用的代理","请先启动代理，或在设置中选择 v2rayN、Clash 或 Mihomo 客户端。","打开设置",()=>Go(7));return null;
+        }
+        if(file!=cfg.ApprovedClient){
+            Confirm("启动本地代理？","请核对程序路径。允许后，代理未监听时将自动启动此程序。\n\n"+file,"允许并启动",()=>{
+                if(cfg!=vm.C||rev!=revision)return;
+                cfg.ApprovedClient=file;Save("已允许启动代理客户端");StartTarget(a);
+            });return null;
+        }
+        var instances=Process.GetProcessesByName(Path.GetFileNameWithoutExtension(file));
+        foreach(var instance in instances)instance.Dispose();
+        if(instances.Length==0)StartFile(file);
+        Say("等待本机代理就绪…");
+        for(int i=0;i<20&&rev==revision;i++){
+            await Task.Delay(600);
+            if(!auto&&Listening(p.Port))return p;
+            if(auto&&ProxyDiscovery.Running(p.Port).Count>0&&i%4==0){
+                if(await ProxyDiscovery.Detect(p) is Profile next)return Use(next);
+                break;
+            }
+        }
+        Say("代理未就绪，请检查节点、协议和端口");return null;
+        Profile? Use(Profile next){
+            if(cfg!=vm.C||rev!=revision)return null;
+            if(p!=next){
+                cfg.Profiles[cfg.Profiles.IndexOf(p)]=next;cfg.AutoProxy=true;
+                Save("已识别 "+next.Name+" · "+next.Address);
+            }
+            return next;
+        }
     }
     bool starting;
     async void StartTarget(Target a){
         HideForm();
         if(render)return;
-        if(starting){Say("正在进行启动检查");return;}
+        if(starting||discovering){Say("正在进行启动检查");return;}
         var state=vm;var p=vm.C.Resolve(a);
-        if(!File.Exists(a.File)){Say("找不到应用，请检查程序位置或应用执行别名");return;}
-        if(!Listening(p.Port)){
-            if(a.Id=="codex"&&p.Name=="v2rayN"&&File.Exists(vm.C.Original)){Original();return;}
-            Say("代理端口未监听，已停止启动");return;
+        if(!File.Exists(a.File)){
+            Confirm("未找到应用","请确认应用已经安装并启用执行别名。重新扫描可修复失效的 Codex 路径。","重新扫描",async ()=>{HideForm();await Discover();});return;
         }
         starting=true;
         try{
+            if(await Prepare(a,p) is not Profile ready||state!=vm||!vm.C.Apps.Contains(a)||vm.C.Resolve(a)!=ready)return;
+            p=ready;
             Say("正在核对代理与防直连设置…");
             if(a.Block){
                 bool ok=await Task.Run(()=>{
                     if(a.Id!="codex")return Ready(a.File);
                     var files=CodexPaths();
-                    return files.Any(x=>x.EndsWith(@"\ChatGPT.exe",StringComparison.OrdinalIgnoreCase))&&files.Any(x=>x.EndsWith(@"\Codex.exe",StringComparison.OrdinalIgnoreCase))&&files.All(Ready);
+                    return Complete(files)&&files.All(Ready);
                 });
                 if(state!=vm)return;
                 if(!ok){
-                    Confirm("防直连规则尚未就绪","启动已停止。可前往安全防护页核对规则，或在应用管理中使用保留的原版启动器。","查看规则",()=>Go(4));return;
+                    if(a.Id=="codex")GuideRules(a);
+                    else Confirm("防直连规则尚未就绪","请先为该应用配置规则。","查看规则",()=>Go(4));
+                    return;
                 }
             }
             var probe=await Measure(p);
+            if(probe.Ms==null&&ProxyDiscovery.Automatic(vm.C,p)&&state==vm&&vm.C.Resolve(a)==p&&await ProxyDiscovery.Detect(p) is Profile alt&&alt!=p&&state==vm&&vm.C.Resolve(a)==p){
+                vm.C.Profiles[vm.C.Profiles.IndexOf(p)]=alt;vm.C.AutoProxy=true;p=alt;
+                Save("已切换至验证通过的端口");probe=await Measure(p);
+            }
             if(vm!=state||!vm.C.Apps.Contains(a)||p!=vm.C.Resolve(a))return;
             if(probe.Ms==null||!Listening(p.Port)){Say(probe.Note+"，已取消启动");return;}
             using var proc=Process.Start(LaunchInfo(a,p))??throw new IOException("系统未返回启动进程");

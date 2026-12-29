@@ -21,7 +21,6 @@ public partial class Shell {
         }
         Put(Card(items));
         Put(Help("代理如何生效","代理设置在下次启动时传给应用。已运行的应用需要先从托盘完全退出。部分程序会忽略代理参数，实际连接可在应用详情中核对。"));
-        Put(Card(Pair(V(T("原版启动器",15,Ink,600),T("沿用原版自动选端口及防火墙检查，独立于这里的代理设置。",13,Soft,400,true).Space(t:5)),Btn("打开原版","Open",Original))));
     }
     Border Help(string title,string body){
         var h=new DockPanel();h.Children.Add(I("Info",20,Blue).Space(r:13));h.Children.Add(V(T(title,14,Ink,550),T(body,13.5,Soft,400,true).Space(t:5)));
@@ -92,8 +91,8 @@ public partial class Shell {
             Put(Card(row));
         }
         var found=vm.Demo?[10808]:scan?.Ports??new List<int>();
-        var box=V(Pair(T("v2rayN 本地端口",16,Ink,600),Btn("重新扫描","ArrowSync",()=>_=Refresh(true),plain:true)));
-        box.Children.Add(T(found.Count==0?"暂未发现 v2rayN 的 IPv4 监听端口。":"识别到的监听端口可能包含管理端口，使用前请先测速。",13,Soft,400,true).Space(t:4));
+        var box=V(Pair(T("代理监听端口",16,Ink,600),Btn("重新扫描","ArrowSync",()=>_=Discover(),plain:true)));
+        box.Children.Add(T(found.Count==0?"未发现受支持的本地代理端口。":"识别到的监听端口可能包含管理端口，使用前请先测速。",13,Soft,400,true).Space(t:4));
         foreach(var port in found.Take(8))box.Children.Add(Pair(T("127.0.0.1:"+port,14,Ink,500),Btn("使用此端口","Add",()=>EditProxy(null,port),plain:true)).Space(t:9));
         Put(Card(box));Put(Help("更改默认代理","跟随默认代理的应用将在下次启动时采用新配置。已固定代理的应用保持原配置。"));
     }
@@ -121,6 +120,7 @@ public partial class Shell {
             var item=new Profile(p?.Id??Guid.NewGuid().ToString("N"),name.Text.Trim(),n,proto==0?"HTTP":"SOCKS5");
             if(!item.Valid()){Say("请填写名称和有效端口（1–65535）");return;}
             if(vm.C.Profiles.Any(v=>v!=p&&(v.Name==item.Name||v.Url==item.Url))){Say("代理名称或地址重复");return;}
+            if(p?.Id=="default")vm.C.AutoProxy=false;
             if(p==null)vm.C.Profiles.Add(item);else vm.C.Profiles[vm.C.Profiles.IndexOf(p)]=item;
             if(vm.Current.Id==item.Id)SelectProfile(item);else Save("已保存代理 "+item.Name);
         },del);

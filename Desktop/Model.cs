@@ -16,7 +16,8 @@ public class Config {
     public List<Profile> Profiles {get;set;}=[new("default","v2rayN",10808)];
     public List<Target> Apps {get;set;}=[new("codex","Codex",Alias,"",true,true)];
     public string Client {get;set;}=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"v2rayN","v2rayN.exe");
-    public string Original {get;set;}=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CodexManagerV2","Codex-v2rayN.exe");
+    public bool? AutoProxy {get;set;}
+    public string ApprovedClient {get;set;}="";
     public bool Monitoring {get;set;}
     public bool Tray {get;set;}=true;
     public bool Recover {get;set;}

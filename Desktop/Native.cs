@@ -13,7 +13,7 @@ public static class Native {
     public const string Legacy="Codex-v2rayN prevent direct: ";
     [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr buffer,ref int size,bool sort,int family,int kind,int reserved);
     public static int Port(int value)=>((value&255)<<8)|((value>>8)&255);
-    static List<Socket> Connections(){
+    public static List<Socket> Connections(){
         var result=new List<Socket>();
         foreach(bool v6 in new[]{false,true}){
             int n=0;int family=v6?23:2;
@@ -85,10 +85,20 @@ public static class Native {
         dynamic p=Policy();return Enabled(p)&&(CheckRule(p,Prefix,path)||CheckRule(p,Legacy,path));
     }
     static bool Enabled(dynamic p)=>p.LocalPolicyModifyState==0&&p.FirewallEnabled[1]&&p.FirewallEnabled[2]&&p.FirewallEnabled[4];
-    public static int RuleTool(string path,bool remove){
+    public static int InstallCodexRules(){
+        var files=CodexPaths();
+        if(!Complete(files)||!Enabled(Policy()))return 5;
+        var missing=files.Where(f=>!Ready(f)).ToArray();
+        if(missing.Length==0)return 0;
+        if(MessageBox.Show("为以下程序阻止非回环出站连接（含局域网），退出管理器后仍生效。只能通过本机代理联网。是否继续？\n\n"+string.Join("\n",missing),"Codex Manager · Windows 防火墙",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return 3;
+        foreach(var file in missing)if(RuleTool(file,false,true)!=0)return 6;
+        return files.All(Ready)?0:6;
+    }
+    public static bool Complete(IEnumerable<string> files)=>new[]{"ChatGPT.exe","Codex.exe"}.All(name=>files.Any(f=>Path.GetFileName(f).Equals(name,StringComparison.OrdinalIgnoreCase)));
+    public static int RuleTool(string path,bool remove,bool batch=false){
         if(!Path.IsPathFullyQualified(path)||path.StartsWith(@"\\")||!path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||(!remove&&!File.Exists(path)))return 2;
         var verb=remove?"移除本管理器创建的阻止规则":"阻止下列程序直连外网，仅保留本机回环连接";
-        if(MessageBox.Show(verb+"？\n\n"+path+"\n\n这将影响该路径下程序的所有实例。","Codex Manager · Windows 防火墙",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return 3;
+        if(!batch&&MessageBox.Show(verb+"？\n\n"+path+"\n\n这将影响该路径下程序的所有实例。","Codex Manager · Windows 防火墙",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return 3;
         dynamic p=Policy();
         if(remove){
             dynamic current=p.Rules.Item(Prefix+path);
@@ -110,9 +120,8 @@ public static class Native {
             procs.Add((Convert.ToInt32(p["ProcessId"]),Convert.ToInt32(p["ParentProcessId"]),((string)p["Name"]).ToLowerInvariant(),p["ExecutablePath"] as string??""));
         }
         var parents=procs.Where(p=>p.Name=="v2rayn.exe").Select(p=>p.Id).ToHashSet();
-        var proxies=procs.Where(p=>parents.Contains(p.Id)||parents.Contains(p.Parent)&&p.Name is "xray.exe" or "v2ray.exe" or "sing-box.exe").Select(p=>p.Id).ToHashSet();
         var listen=rows.Where(s=>s.Listening&&(s.Address.Equals(IPAddress.Loopback)||s.Address.Equals(IPAddress.Any))).ToList();
-        var ports=listen.Where(s=>proxies.Contains(s.Pid)).Select(s=>s.Port).Distinct().OrderBy(p=>p==10808?0:p).ToList();
+        var ports=ProxyDiscovery.Running(cfg.Selected().Port).Select(s=>s.Port).Distinct().ToList();
         var running=new HashSet<string>();var counts=new Dictionary<string,int>();int outside=0;
         var paths=CodexPaths();var applied=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var app in cfg.Apps){

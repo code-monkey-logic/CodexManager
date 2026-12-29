@@ -6,6 +6,9 @@ public partial class App : Application {
     RegisteredWaitHandle? subscription;
     protected override void OnStartup(StartupEventArgs e){
         base.OnStartup(e);
+        if(e.Args.SequenceEqual(new[]{"--protect-codex"})){
+            try{Shutdown(InstallCodexRules());}catch{Shutdown(1);}return;
+        }
         if(e.Args.Length==2&&e.Args[0] is "--block" or "--unblock"){
             try{Shutdown(RuleTool(e.Args[1],e.Args[0]=="--unblock"));}catch{Shutdown(1);}return;
         }

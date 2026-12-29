@@ -20,7 +20,7 @@ public partial class Shell {
                 InitLocal();
                 scan=await Task.Run(()=>Inspect(vm.C));vm.Info=scan.Info;vm.Counts=scan.Counts;vm.Running=scan.Running;
                 Go(0);await Capture("local");Go(4);await Capture("localrules");Go(7);await Capture("settings");
-                File.WriteAllText(Path.Combine(output!,"scan.txt"),$"Paths {scan.Paths.Count}, rules {scan.Info.Covered}/{scan.Info.Total}, listening {scan.Info.Listening}, launcher found {File.Exists(vm.C.Original)}");
+                File.WriteAllText(Path.Combine(output!,"scan.txt"),$"Paths {scan.Paths.Count}, rules {scan.Info.Covered}/{scan.Info.Total}, listening {scan.Info.Listening}, proxy {vm.Current.Name} {vm.Current.Port}");
             }
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText(Path.Combine(output!,"error.log"),e.ToString());Application.Current.Shutdown(1);}
