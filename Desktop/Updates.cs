@@ -77,7 +77,11 @@ public static class Updates {
             try {
                 $old=Get-Process -Id $env:CM_PID -ErrorAction SilentlyContinue
                 if($old -and !$old.WaitForExit(30000)){throw 'Exit timeout'}
-                if((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ne $env:CM_HASH){throw 'Checksum mismatch'}
+                $sha=[Security.Cryptography.SHA256]::Create()
+                $stream=[IO.File]::OpenRead($src)
+                try { $actual=[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+                finally { $stream.Dispose(); $sha.Dispose() }
+                if($actual -ne $env:CM_HASH){throw 'Checksum mismatch'}
                 [IO.File]::Replace($src,$target,$bak)
                 try { Start-Process -FilePath $target -WorkingDirectory ([IO.Path]::GetDirectoryName($target)) }
                 catch { [IO.File]::Replace($bak,$target,$null); throw }
@@ -89,6 +93,7 @@ public static class Updates {
             """;
         var info=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe")){
             UseShellExecute=false,CreateNoWindow=true};
+        info.Environment.Remove("PSModulePath");
         info.ArgumentList.Add("-NoProfile");info.ArgumentList.Add("-NonInteractive");
         info.ArgumentList.Add("-Command");info.ArgumentList.Add(script);
         info.Environment["CM_TARGET"]=target;info.Environment["CM_SRC"]=file;
