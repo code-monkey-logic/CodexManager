@@ -15,7 +15,6 @@ public partial class Shell : Window {
     Watcher? watcher;
     DateTime due,lastRecovery;
     readonly string[] symbols=["Grid","Apps","Globe","Pulse","ShieldCheckmark","Stethoscope","DocumentText","Settings"];
-    string ModeFile=>Path.Combine(Store.Home,"local.flag");
     public Shell(string[] args){
         InitializeComponent();DataContext=vm;
         render=args.Contains("--render");
@@ -29,14 +28,13 @@ public partial class Shell : Window {
         }
         Loaded+=async (_,_)=>{
             Dark=args.Contains("--dark")||!render&&File.Exists(Path.Combine(Store.Home,"dark.flag"));
-            if(!render&&((File.Exists(ModeFile)&&!args.Contains("--demo"))||args.Contains("--local"))){
-                try{InitLocal();}catch(Exception ex){vm.Preview();Say("无法读取配置，已使用示例数据 · "+ex.Message);}
-            }else vm.Preview();
+            if(render)vm.Preview();
+            else try{InitLocal();}catch(Exception ex){MessageBox.Show("无法读取本机配置 · "+ex.Message);Quit();return;}
             loaded=true;Rebuild();
             if(render){await RenderSet(args.Contains("--inspect"));return;}
             SetupTray();
             watcher=new Watcher(()=>Dispatcher.InvokeAsync(Tick).Task.Unwrap());await watcher.StartAsync(default);
-            if(!vm.Demo)await Refresh(false);
+            if(!File.Exists(store!.PathName("settings.json")))await Discover();else await Refresh(false);
         };
         SizeChanged+=(_,_)=>{Dialog.MaxHeight=Math.Max(350,ActualHeight-54);if(loaded&&small!=(ActualWidth<1030))Rebuild();};
         PreviewKeyDown+=(_,a)=>{
@@ -55,12 +53,6 @@ public partial class Shell : Window {
     }
     void Flag(string name,bool on){
         Directory.CreateDirectory(Store.Home);var path=Path.Combine(Store.Home,name+".flag");if(on)File.WriteAllText(path,"1");else if(File.Exists(path))File.Delete(path);
-    }
-    void ChangeMode(){
-        if(busy||checking||probing||starting){Say("检测结束后即可切换");return;}
-        if(vm.Demo)InitLocal();else{vm=new();vm.Preview();DataContext=vm;scan=null;}
-        Flag("local",!vm.Demo);demoPaths=new(){@"Codex\app\ChatGPT.exe",@"Codex\app\Codex.exe",@"Codex\bin\codex.exe",@"Applications\Code.exe"};revision++;page=0;span=0;filter=0;checks.Clear();HideForm();Rebuild();
-        if(!vm.Demo)_=Refresh(false);else Say("已切换到示例数据");
     }
     void SetupTray(){
         tray=new Forms.NotifyIcon{Text="Codex Manager",Visible=true,Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application};
@@ -119,8 +111,8 @@ public partial class Shell : Window {
             MenuPanel.Children.Add(Nav(i));
         }
         RailBottom.Children.Add(Nav(7));RailBottom.Children.Add(Rule().Space(9,7,9,11));
-        RailBottom.Children.Add(Pair(T("版本  2.0.0",12.5,Soft),Glyph(Dark?"WeatherSunny":"WeatherMoon",Theme,"切换外观")).Space(13,0,3));
-        Mode.Content=Hit(H(I(vm.Demo?"Eye":"Desktop",15,Soft).Space(r:5),T(vm.Demo?"示例预览":"本机模式",12,Soft,500)),ModeDialog,Dark?"#2E3440":"#E9EDF3",12,25,9,null,"切换数据来源");
+        RailBottom.Children.Add(Pair(T("版本  "+Updates.Current,12.5,Soft),Glyph(Dark?"WeatherSunny":"WeatherMoon",Theme,"切换外观")).Space(13,0,3));
+        Mode.Content=Hit(H(I(vm.Demo?"Eye":"Desktop",15,Soft).Space(r:5),T(vm.Demo?"示例预览":"本机模式",12,Soft,500)),()=>Go(7),Dark?"#2E3440":"#E9EDF3",12,25,9,null,"本机设置");
         Actions.Children.Add(Glyph("ArrowClockwise",()=>_=Refresh(true),"刷新状态  F5",false).Space(r:10));
         switch(page){
             case 0:case 1:Actions.Children.Add(Btn("添加应用","Add",()=>EditApp(null),page==1));break;
@@ -152,10 +144,5 @@ public partial class Shell : Window {
     void Footer(string label,Action click,UIElement? left=null){
         var h=H(Btn("取消",null,HideForm).Space(r:10),Btn(label,null,click,true));
         Form.Children.Add(Pair(left??T(""),h).Space(t:22));
-    }
-    void ModeDialog(){
-        Modal("数据来源");
-        Form.Children.Add(T(vm.Demo?"当前显示示例数据。切换后会读取本机进程、TCP 连接、防火墙规则与 Codex 近 15 分钟的事件计数。默认不开启定时联网测速。":"当前使用本机数据。预览模式下可体验各页面和设置，操作只在内存中模拟，不会启动应用或写入系统规则。",14,Soft,400,true));
-        Footer(vm.Demo?"使用本机数据":"进入示例预览",ChangeMode);
     }
 }

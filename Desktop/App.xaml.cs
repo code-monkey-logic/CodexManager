@@ -18,6 +18,10 @@ public partial class App : Application {
             activation=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\CodexManagerV2.Open",out bool first);
             if(!first){activation.Set();Shutdown();return;}
         }
+        if(e.Args.SequenceEqual(new[]{"--configure-local"})){
+            try{Discovery.Configure(new Store());Shutdown(0);}catch(Exception ex){Log.Error(ex,"Configure");Shutdown(1);}
+            return;
+        }
         var window=new Shell(e.Args);window.Show();
         if(activation!=null)subscription=ThreadPool.RegisterWaitForSingleObject(activation,(_,_)=>Dispatcher.InvokeAsync(window.Reveal),null,Timeout.Infinite,false);
     }

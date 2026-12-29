@@ -74,12 +74,12 @@ public partial class Shell {
     bool starting;
     async void StartTarget(Target a){
         HideForm();
-        if(vm.Demo){vm.Running.Add(a.Id);vm.Counts.TryAdd(a.Id,1);Save("模拟打开 "+a.Name);return;}
+        if(render)return;
         if(starting){Say("正在进行启动检查");return;}
         var state=vm;var p=vm.C.Resolve(a);
         if(!File.Exists(a.File)){Say("找不到应用，请检查程序位置或应用执行别名");return;}
         if(!Listening(p.Port)){
-            if(a.Id=="codex"&&p.Name=="v2rayN"){Original();return;}
+            if(a.Id=="codex"&&p.Name=="v2rayN"&&File.Exists(vm.C.Original)){Original();return;}
             Say("代理端口未监听，已停止启动");return;
         }
         starting=true;
@@ -99,8 +99,9 @@ public partial class Shell {
             var probe=await Measure(p);
             if(vm!=state||!vm.C.Apps.Contains(a)||p!=vm.C.Resolve(a))return;
             if(probe.Ms==null||!Listening(p.Port)){Say(probe.Note+"，已取消启动");return;}
-            using var proc=Process.Start(LaunchInfo(a,p));
-            Record("已发送启动请求 · "+a.Name);Say("已请求打开 "+a.Name);await Task.Delay(1200);await Refresh(false);
+            using var proc=Process.Start(LaunchInfo(a,p))??throw new IOException("系统未返回启动进程");
+            Record("已发送启动请求 · "+a.Name);Say("已请求打开 "+a.Name);await Task.Delay(1500);await Refresh(false);
+            Say(vm.Running.Contains(a.Id)?a.Name+" 正在运行 · 已观察到 "+vm.Counts.GetValueOrDefault(a.Id)+" 条代理连接":"尚未检测到 "+a.Name+" 进程，请查看运行日志");
         }catch(Exception ex){Say("启动失败 · "+ex.Message);}
         finally{starting=false;}
     }

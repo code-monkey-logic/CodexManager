@@ -17,9 +17,9 @@ public partial class Shell {
             Theme();Width=925;Height=650;await Capture("compact");
             if(inspect){
                 Width=1150;Height=754;
-                vm=new Dashboard();DataContext=vm;
+                InitLocal();
                 scan=await Task.Run(()=>Inspect(vm.C));vm.Info=scan.Info;vm.Counts=scan.Counts;vm.Running=scan.Running;
-                Go(0);await Capture("local");Go(4);await Capture("localrules");
+                Go(0);await Capture("local");Go(4);await Capture("localrules");Go(7);await Capture("settings");
                 File.WriteAllText(Path.Combine(output!,"scan.txt"),$"Paths {scan.Paths.Count}, rules {scan.Info.Covered}/{scan.Info.Total}, listening {scan.Info.Listening}, launcher found {File.Exists(vm.C.Original)}");
             }
             Application.Current.Shutdown(0);

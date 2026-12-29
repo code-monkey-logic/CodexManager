@@ -83,7 +83,7 @@ public partial class Shell {
     void Export(string name,string text){
         var save=new Microsoft.Win32.SaveFileDialog{Filter="文本文件|*.txt",FileName=$"{name}-{DateTime.Now:yyyyMMdd-HHmmss}.txt"};
         if(save.ShowDialog(this)==true){
-            File.WriteAllText(save.FileName,$"Codex Manager 2.0  ·  {(vm.Demo?"示例数据":"本机数据")}  ·  {DateTime.Now:g}\n\n"+text,Encoding.UTF8);
+            File.WriteAllText(save.FileName,$"Codex Manager {Updates.Current}  ·  {(vm.Demo?"示例数据":"本机数据")}  ·  {DateTime.Now:g}\n\n"+text,Encoding.UTF8);
             Say("已导出到所选文件");
         }
     }
@@ -104,7 +104,8 @@ public partial class Shell {
         }
         Section("通用",
             ("外观","应用于所有页面",Seg(["浅色","深色"],Dark?1:0,i=>{if((i==1)!=Dark)Theme();})),
-            ("数据来源",vm.Demo?"示例数据仅供体验，配置不写入本机":"读取本机状态并保存配置",Btn(vm.Demo?"使用本机数据":"示例预览",null,ModeDialog)),
+            ("本机配置","查找应用、原版启动器和 v2rayN，保留已有应用",Btn("重新扫描",null,async ()=>await Discover())),
+            ("软件更新",updateNote,Btn(updating?"请稍候…":"检查更新",null,CheckUpdate)),
             ("关闭时收至系统托盘","在后台继续监控，右键托盘图标可退出",Toggle(c.Tray,()=>{c.Tray=!c.Tray;Save("托盘设置已更新");},"收至托盘")));
         Section("监控与守护",
             ("定时测速","定期通过当前代理访问 Codex 接口",Toggle(c.Monitoring,ToggleMonitor,"开启定时测速")),
