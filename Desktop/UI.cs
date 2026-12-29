@@ -1,0 +1,124 @@
+using Wpf.Ui.Controls;
+using Button=System.Windows.Controls.Button;
+using TextBlock=System.Windows.Controls.TextBlock;
+using TextBox=System.Windows.Controls.TextBox;
+using System.Windows.Media.Effects;
+using System.Windows.Shapes;
+using System.Windows.Automation;
+namespace Manager;
+
+public static class UI
+{
+    public static bool Dark;
+    public static string Ink => Dark?"#F5F7FF":"#181C25";
+    public static string Soft => Dark?"#A7B1C5":"#6C7483";
+    public static string Muted => Dark?"#939EB2":"#828999";
+    public static string White => Dark?"#22252D":"#FFFFFF";
+    public static string Line => Dark?"#363B47":"#E6E9EF";
+    public static string Back => Dark?"#16181E":"#F6F7FA";
+    public static string Tint => Dark?"#293A56":"#E6F1FF";
+    public static string Blue => Dark?"#57AAFF":"#0076EC";
+    public static string Green => Dark?"#47D693":"#139B60";
+    public static string Orange => Dark?"#FFBF63":"#DE7700";
+    public static string Red => Dark?"#FF807B":"#DD383C";
+    public static string Purple => Dark?"#BA98FF":"#8658EC";
+    public static Brush B(string c) {var v=new SolidColorBrush((Color)ColorConverter.ConvertFromString(c));v.Freeze();return v;}
+    public static LinearGradientBrush Grad(string c,string d,double a=90) => new(((SolidColorBrush)B(c)).Color,((SolidColorBrush)B(d)).Color,a);
+    public static T Space<T>(this T e,double l=0,double t=0,double r=0,double b=0) where T:FrameworkElement {e.Margin=new(l,t,r,b);return e;}
+    public static T Mid<T>(this T e) where T:FrameworkElement {e.VerticalAlignment=VerticalAlignment.Center;return e;}
+    public static T Shadow<T>(this T e,double length=2,double blur=9,double opacity=.070) where T:FrameworkElement {
+        e.Effect=new DropShadowEffect{Color=Color.FromRgb(30,50,85),ShadowDepth=length,BlurRadius=blur,Direction=270,Opacity=opacity};return e;
+    }
+    public static TextBlock T(string s,double size=14,string? color=null,int weight=400,bool wrap=false) => new TextBlock{
+        Text=s,FontSize=size,Foreground=B(color??Ink),FontWeight=FontWeight.FromOpenTypeWeight(weight),
+        VerticalAlignment=VerticalAlignment.Center,TextWrapping=wrap?TextWrapping.Wrap:TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis};
+    static readonly GlyphTypeface RegularFont=new(new Uri("pack://application:,,,/Wpf.Ui;component/Resources/Fonts/FluentSystemIcons-Regular.ttf"));
+    static readonly GlyphTypeface FilledFont=new(new Uri("pack://application:,,,/Wpf.Ui;component/Resources/Fonts/FluentSystemIcons-Filled.ttf"));
+    public static FrameworkElement I(string glyph,double size=20,string? color=null,bool filled=false) {
+        int code=filled?(int)Enum.Parse<SymbolFilled>(glyph+"24"):(int)Enum.Parse<SymbolRegular>(glyph+"24");
+        var face=filled?FilledFont:RegularFont;
+        var g=face.GetGlyphOutline(face.CharacterToGlyphMap[code],size,size);
+        var rect=g.Bounds;
+        var panel=new Canvas{Width=size,Height=size,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+        var shape=new System.Windows.Shapes.Path{Data=g,Fill=B(color??Ink),SnapsToDevicePixels=false};
+        shape.RenderTransform=new TranslateTransform((size-rect.Width)/2-rect.X,(size-rect.Height)/2-rect.Y);
+        panel.Children.Add(shape);return panel;
+    }
+    public static StackPanel V(params UIElement[] children) {var s=new StackPanel();foreach(var c in children)s.Children.Add(c);return s;}
+    public static StackPanel H(params UIElement[] children) {var s=V(children);s.Orientation=Orientation.Horizontal;return s.Mid();}
+    public static DockPanel Pair(UIElement left,UIElement right){
+        DockPanel.SetDock(right,Dock.Right);var d=new DockPanel();d.Children.Add(right);d.Children.Add(left);return d.Mid();
+    }
+    public static Border Box(UIElement? e,string bg,double r=12,double pad=0,string? edge=null)=>new(){
+        Background=B(bg),CornerRadius=new(r),Padding=new(pad),Child=e,BorderBrush=B(edge??"Transparent"),BorderThickness=new(edge==null?0:1)};
+    public static Border Card(UIElement e,double pad=22)=>Box(e,White,18,pad,Dark?"#343845":"#E9EBF1");
+    public static Border Rule()=>new(){Background=B(Line),Height=1};
+    public static Border Led(string c,double d=8)=>new Border{Background=B(c),Width=d,Height=d,CornerRadius=new(d)}.Mid();
+    public static Button Hit(UIElement content,Action onClick,string bg="Transparent",double radius=9,double height=34,double pad=12,string? edge=null,string? tip=null){
+        var btn=new Button{Content=content,Padding=new(pad,0,pad,0),Tag=new CornerRadius(radius),Background=B(bg),BorderBrush=B(edge??"Transparent"),BorderThickness=new(edge==null?0:1),ToolTip=tip};
+        if(height>0)btn.Height=height;
+        if(tip!=null)AutomationProperties.SetName(btn,tip);
+        btn.Click+=(_,_)=>onClick();return btn;
+    }
+    public static Button Btn(string label,string? glyph,Action click,bool primary=false,bool plain=false,double height=35,string? color=null){
+        var c=primary?"#FFFFFF":color??(plain?Blue:Ink);
+        var h=H();
+        if(glyph!=null)h.Children.Add(I(glyph,17,c,glyph=="Play").Space(r:label==""?0:6));
+        if(label.Length>0)h.Children.Add(T(label,13.5,c,450));
+        var btn=Hit(h,click,primary?"#087BFA":plain?"Transparent":White,10,height,plain?4:14,plain||primary?null:Line,label);
+        if(primary)btn.Background=Grad("#2493FF","#0672F3");
+        
+        return btn;
+    }
+    public static Button Glyph(string g,Action click,string tip,bool plain=true){
+        var b=Hit(I(g,18,plain?Soft:Ink),click,plain?"Transparent":White,18,35,0,plain?null:Line,tip);b.Width=35;return b;
+    }
+    public static Border Square(string ico,string col,double size=40) {
+        var box=Box(I(ico,size*.56,col), (Dark?"#27":"#17")+col[1..],size*.32);
+        box.Width=box.Height=size;return box.Mid();
+    }
+    public static Border Chip(string text,string col,bool dot=true) {
+        var h=H(); if(dot)h.Children.Add(Led(col,6).Space(r:6));h.Children.Add(T(text,12.5,col,500));
+        var box=Box(h,(Dark?"#26":"#14")+col[1..],12);box.Padding=new(10,4,10,4);return box.Mid();
+    }
+    public static Border Seg(string[] names,int selected,Action<int> change,double width=66){
+        var h=H();
+        for(int i=0;i<names.Length;i++){
+            int n=i;bool sel=i==selected;
+            var btn=Hit(T(names[i],12.5,sel?Ink:Soft,sel?550:400),()=>change(n),sel?(Dark?"#484D58":White):"Transparent",7,26,0,null,names[i]);
+            btn.Width=width;h.Children.Add(btn);
+        }
+        return Box(h,Dark?"#191C23":"#EFF0F4",9,3).Mid();
+    }
+    public static Button Toggle(bool value,Action click,string title) {
+        var d=Led("#FFFFFF",20).Shadow(1,3,.2); d.HorizontalAlignment=value?HorizontalAlignment.Right:HorizontalAlignment.Left;
+        var b=Hit(d,click,value?"#2DC66F":(Dark?"#515869":"#D5D8E0"),15,24,2,null,title);
+        b.Width=43;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;return b.Mid();
+    }
+    public static TextBox Field(string text)=>new(){Text=text,Foreground=B(Ink),Background=B(Back),BorderBrush=B(Line),CaretBrush=B(Blue),Height=39};
+    public static FrameworkElement Logo(string id,string path="",double dim=36){
+        if(File.Exists(path)&&id!="codex")try{
+            using var icon=System.Drawing.Icon.ExtractAssociatedIcon(path);
+            if(icon!=null)return new System.Windows.Controls.Image{Source=System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(icon.Handle,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions()),Width=dim,Height=dim}.Mid();
+        }catch{}
+        var canvas=new Canvas{Width=40,Height=40};
+        void Shape(string path,string color){canvas.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse(path),Fill=B(color)});}
+        void Circle(double rad,string col){var c=new Ellipse{Width=rad*2,Height=rad*2,Fill=B(col)}; Canvas.SetTop(c,20-rad);Canvas.SetLeft(c,20-rad);canvas.Children.Add(c);}
+        if(id=="chrome"){
+            Circle(19,"#F5BC13");Shape("M3.55 10 A19 19 0 0 1 37 11.5 L20 11.5 L16 27Z","#EE4535");
+            Shape("M3.55 10 L13 24 L26 25 L18 38.9 A19 19 0 0 1 3.55 10","#20A669");Circle(9.4,"#FFFFFF");Circle(7.4,"#2781F4");
+        } else if(id=="vscode"){
+            Shape("M2 11 L8 6 L36 27 L36 35 L28 39 L2 14Z","#0877C3");
+            Shape("M2 28 L28 2 L37 6 L37 13 L8 34 L2 30Z","#159FE8");
+            Shape("M27 2 L37 6 V35 L27 39 Z","#32B2F3");
+        } else if(id=="claude"){
+            canvas.Children.Add(Box(null,"#D87754",11));var bg=(Border)canvas.Children[0];bg.Height=bg.Width=40;
+            for(int a=0;a<12;a++){var line=new System.Windows.Shapes.Path{Data=Geometry.Parse("M18 20L18.6 5L21.4 5L22 20Z"),Fill=B("#FFFFFF"),RenderTransform=new RotateTransform(a*30+9,20,20)};canvas.Children.Add(line);}
+        } else if(id=="codex"){
+            var baseBox=Box(null,"White",11);baseBox.Width=baseBox.Height=40;baseBox.Background=Grad("#47BBFF","#154FED",67);canvas.Children.Add(baseBox);
+            Shape("M10 29 C1 24 4 14 10 13 C12 3 27 3 30 13 C39 14 39 28 30 30 Q20 34 10 29Z","#FFFFFF");
+            Shape("M12 16 L14 14 L20 20 L14 26 L12 24 L16 20 Z M21 23 H28 V26 H21 Z","#137AF5");
+        } else return Square("Window",Blue,dim);
+        return new Viewbox{Width=dim,Height=dim,Child=canvas}.Mid();
+    }
+}
