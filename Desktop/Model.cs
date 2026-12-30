@@ -10,7 +10,7 @@ public record Target(string Id,string Name,string File,string ProfileId,bool Chr
 public record Sample(DateTime At,int? Ms);
 public record Entry(DateTime At,string Text,bool Warn=false);
 public record State(bool Listening=false, int Via=0,int Other=0,int? Retry=null,int? Timeouts=null,int? Handshakes=null,
-    int Covered=0,int Total=0,bool Firewall=false,bool V2=false,bool Recognized=false);
+    int Covered=0,int Total=0,bool Firewall=false,bool V2=false,bool Recognized=false,int? Disconnects=null);
 public class Config {
     public string Active {get;set;}="default";
     public List<Profile> Profiles {get;set;}=[new("default","v2rayN",10808)];
@@ -72,7 +72,7 @@ public class Store {
     }
 }
 public partial class Dashboard : ObservableObject {
-    public static readonly string[] Pages=["总览","应用管理","代理配置","网络监控","安全防护","连接诊断","运行日志","设置"];
+    public static readonly string[] Pages=["总览","应用管理","代理配置","网络监控","安全防护","连接诊断","运行日志","设置","AI 服务"];
     [ObservableProperty] public partial string Title {get;set;}=Pages[0];
     public bool Demo;
     public Config C=new();

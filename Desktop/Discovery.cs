@@ -27,7 +27,7 @@ public static class Discovery {
         var profile=c.Selected();
         if(ProxyDiscovery.Automatic(c,profile)){
             var found=ProxyDiscovery.Detect(profile).GetAwaiter().GetResult();
-            if(found!=null){
+            if(found!=null&&RecoveryPolicy.CanReplace(c,profile,found)){
                 c.AutoProxy=true;
                 c.Profiles[c.Profiles.IndexOf(profile)]=found;
             }
@@ -44,7 +44,7 @@ public static class Discovery {
 public partial class Shell {
     bool discovering;
     async Task Discover(bool initial=false){
-        if(discovering||busy||starting||checking||probing){Say("检测中，请稍后再试");return;}
+        if(discovering||fixing||busy||starting||checking||probing){Say("检测中，请稍后再试");return;}
         discovering=true;
         try{
             Say("正在扫描本机应用并验证代理…");
@@ -52,7 +52,7 @@ public partial class Shell {
             var copy=System.Text.Json.JsonSerializer.Deserialize<Config>(System.Text.Json.JsonSerializer.Serialize(vm.C))!;
             var c=await Task.Run(()=>Discovery.Find(copy));
             if(current!=revision){Say("配置已变更，请重新扫描");return;}
-            store!.Save(c);InitLocal();revision++;checks.Clear();Rebuild();
+            store!.Save(c);InitLocal();revision++;ResetReport();outages=failedTests=0;Rebuild();
             await Refresh(false);
             if(initial&&vm.C.Apps.Any(a=>a.Id=="codex"&&a.Block)&&!vm.Protected&&scan!=null){
                 GuideRules();return;

@@ -14,7 +14,7 @@ public partial class Shell : Window {
     Forms.NotifyIcon? tray;
     Watcher? watcher;
     DateTime due,lastRecovery;
-    readonly string[] symbols=["Grid","Apps","Globe","Pulse","ShieldCheckmark","Stethoscope","DocumentText","Settings"];
+    readonly string[] symbols=["Grid","Apps","Globe","Pulse","ShieldCheckmark","Stethoscope","DocumentText","Settings","Globe"];
     public Shell(string[] args){
         InitializeComponent();DataContext=vm;
         render=args.Contains("--render");
@@ -34,7 +34,7 @@ public partial class Shell : Window {
             if(render){await RenderSet(args.Contains("--inspect"));return;}
             SetupTray();
             watcher=new Watcher(()=>Dispatcher.InvokeAsync(Tick).Task.Unwrap());await watcher.StartAsync(default);
-            if(!File.Exists(store!.PathName("settings.json")))await Discover(true);else await Refresh(false);
+            await Refresh(false);if(!File.Exists(store!.PathName("settings.json")))Wizard();
         };
         SizeChanged+=(_,_)=>{Dialog.MaxHeight=Math.Max(350,ActualHeight-54);if(loaded&&small!=(ActualWidth<1030))Rebuild();};
         PreviewKeyDown+=(_,a)=>{
@@ -45,7 +45,7 @@ public partial class Shell : Window {
         Closing+=(_,a)=>{
             if(!render&&!quitting&&vm.C.Tray&&tray!=null){a.Cancel=true;Hide();tray.ShowBalloonTip(1500,"Codex Manager","已收至托盘。右键托盘图标可退出。",Forms.ToolTipIcon.Info);}
         };
-        Closed+=(_,_)=>{watcher?.Dispose();tray?.Dispose();};
+        Closed+=(_,_)=>{request?.Cancel();watcher?.Dispose();tray?.Dispose();};
     }
     void InitLocal(){
         store??=new();var cfg=store.Read();var samples=store.Samples(cfg.Selected());var feed=store.Entries();
@@ -60,6 +60,7 @@ public partial class Shell : Window {
         menu.Items.Add("打开总览",null,(_,_)=>Restore(0));
         menu.Items.Add("启动 Codex",null,(_,_)=>{Restore(0);StartTarget(vm.C.Apps.First(a=>a.Id=="codex"));});
         menu.Items.Add("连接诊断",null,(_,_)=>Restore(5));
+        menu.Items.Add("AI 服务",null,(_,_)=>Restore(8));
         menu.Items.Add("设置",null,(_,_)=>Restore(7));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("退出管理器",null,(_,_)=>Quit());
@@ -99,10 +100,10 @@ public partial class Shell : Window {
     Button Nav(int n){
         bool on=n==page;string c=on?"#FFFFFF":Ink;
         var b=Hit(H(I(symbols[n],20,on?c:Blue,on).Space(r:12),T(Dashboard.Pages[n],14.5,c,on?500:400)),
-            ()=>Go(n),on?"#0A7FFF":"Transparent",10,40,13,null,Dashboard.Pages[n]);
+            ()=>Go(n),on?"#0A7FFF":"Transparent",10,36,13,null,Dashboard.Pages[n]);
         b.HorizontalContentAlignment=HorizontalAlignment.Left;
         if(on){b.Background=Grad("#258BFF","#0876F6");}
-        return b.Space(b:4);
+        return b.Space(b:2);
     }
     void Draw(){
         vm.Title=Dashboard.Pages[page];MenuPanel.Children.Clear();RailBottom.Children.Clear();Body.Children.Clear();Actions.Children.Clear();
@@ -110,20 +111,23 @@ public partial class Shell : Window {
             if(i==0||i==3)MenuPanel.Children.Add(T(i==0?"管理":"工具",12,Muted,500).Space(13,i==0?4:16,0,9));
             MenuPanel.Children.Add(Nav(i));
         }
+        MenuPanel.Children.Add(Nav(8));
         RailBottom.Children.Add(Nav(7));RailBottom.Children.Add(Rule().Space(9,7,9,11));
         RailBottom.Children.Add(Pair(T("版本  "+Updates.Current,12.5,Soft),Glyph(Dark?"WeatherSunny":"WeatherMoon",Theme,"切换外观")).Space(13,0,3));
         Mode.Content=Hit(H(I(vm.Demo?"Eye":"Desktop",15,Soft).Space(r:5),T(vm.Demo?"示例预览":"本机模式",12,Soft,500)),()=>Go(7),Dark?"#2E3440":"#E9EDF3",12,25,9,null,"本机设置");
         Actions.Children.Add(Glyph("ArrowClockwise",()=>_=Refresh(true),"刷新状态  F5",false).Space(r:10));
         switch(page){
-            case 0:case 1:Actions.Children.Add(Btn("添加应用","Add",()=>EditApp(null),page==1));break;
+            case 0:Actions.Children.Add(Btn("一键初始化",null,Wizard));break;
+            case 1:Actions.Children.Add(Btn("添加应用","Add",()=>EditApp(null),page==1));break;
             case 2:Actions.Children.Add(Btn("新建代理","Add",()=>EditProxy(null),true));break;
             case 3:Actions.Children.Add(Btn("立即测速","Flash",()=>_=TestNow(),true));break;
             case 4:Actions.Children.Add(Btn("检查规则","ShieldCheckmark",()=>_=Refresh(true)));break;
             case 5:Actions.Children.Add(Btn("导出报告","ArrowDownload",ExportReport));break;
             case 6:Actions.Children.Add(Btn("导出日志","ArrowDownload",ExportLog));break;
+            case 8:Actions.Children.Add(Btn("添加配置","Add",()=>EditProvider(),true));break;
             case 7:Actions.Children.Add(Btn("退出管理器",null,Quit));break;
         }
-        switch(page){case 0:Overview();break;case 1:Applications();break;case 2:Profiles();break;case 3:Monitor();break;case 4:Protection();break;case 5:Diagnostics();break;case 6:Logs();break;case 7:Settings();break;}
+        switch(page){case 0:Overview();break;case 1:Applications();break;case 2:Profiles();break;case 3:Monitor();break;case 4:Protection();break;case 5:Diagnostics();break;case 6:Logs();break;case 7:Settings();break;case 8:Providers();break;}
     }
     void Theme(){Dark=!Dark;if(!render)Flag("dark",Dark);Rebuild();}
     async void Say(string message){
@@ -134,13 +138,13 @@ public partial class Shell : Window {
         var e=new Entry(DateTime.Now,message,warn);vm.Feed.Insert(0,e);if(vm.Feed.Count>200)vm.Feed.RemoveAt(200);if(!vm.Demo)store!.Add(e);
     }
     void Save(string text){
-        revision++;checks.Clear();if(!vm.Demo)store!.Save(vm.C);Record(text);HideForm();Draw();Say(text);
+        revision++;ResetReport();outages=failedTests=0;if(!vm.Demo)store!.Save(vm.C);Record(text);HideForm();Draw();Say(text);
     }
     void Modal(string title){
         Rail.IsHitTestVisible=Pane.IsHitTestVisible=false;Keyboard.ClearFocus();KeyboardNavigation.SetTabNavigation(Overlay,KeyboardNavigationMode.Cycle);Dispatcher.BeginInvoke(()=>Overlay.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)));Form.Children.Clear();Dialog.Background=B(White);Overlay.Visibility=Visibility.Visible;
         Form.Children.Add(Pair(T(title,21,Ink,650),Glyph("Dismiss",HideForm,"关闭")).Space(b:16));
     }
-    void HideForm(){Rail.IsHitTestVisible=Pane.IsHitTestVisible=true;Overlay.Visibility=Visibility.Collapsed;}
+    void HideForm(){Form.Children.Clear();Rail.IsHitTestVisible=Pane.IsHitTestVisible=true;Overlay.Visibility=Visibility.Collapsed;}
     void Footer(string label,Action click,UIElement? left=null){
         var h=H(Btn("取消",null,HideForm).Space(r:10),Btn(label,null,click,true));
         Form.Children.Add(Pair(left??T(""),h).Space(t:22));

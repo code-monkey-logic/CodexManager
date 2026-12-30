@@ -15,11 +15,10 @@ public partial class Shell {
                 Record("本地代理已停止监听",true);
                 if(vm.C.Alerts)tray?.ShowBalloonTip(3000,"Codex Manager","代理端口未监听，请检查代理客户端。",System.Windows.Forms.ToolTipIcon.Warning);
             }
-            if(before.Recognized&&before.Listening&&!state.Info.Listening&&cfg.Recover&&DateTime.Now>lastRecovery.AddMinutes(5)){
-                lastRecovery=DateTime.Now;
-                if(cfg.ApprovedClient==cfg.Client&&ProxyDiscovery.CanStart(cfg.Client)&&!starting){
-                    StartFile(cfg.Client);Record("尝试恢复代理客户端");
-                }
+            if(scan!=null&&cfg.Alerts&&DateTime.Now-lastWarning>TimeSpan.FromMinutes(5)){
+                string? warning=state.Info.Covered<state.Info.Total&&before.Covered==before.Total?"程序路径或规则发生变化，请核对防直连。":
+                    state.Info.Timeouts>before.Timeouts||state.Info.Disconnects>before.Disconnects||state.Info.Retry>=3&&state.Info.Retry>before.Retry?"检测到近期重试或连接异常，请查看连接诊断。":null;
+                if(warning!=null){lastWarning=DateTime.Now;Record(warning,true);tray?.ShowBalloonTip(4000,"Codex Manager",warning,System.Windows.Forms.ToolTipIcon.Warning);}
             }
             scan=state;vm.Info=state.Info;vm.Running=state.Running;vm.Counts=state.Counts;
             if(tray!=null)tray.Text="Codex Manager · "+vm.Health;
@@ -30,11 +29,14 @@ public partial class Shell {
         }finally{busy=false;}
     }
     async Task Tick(){
-        if(vm.Demo||checking||busy)return;
+        if(vm.Demo||checking||busy||discovering||fixing||starting||probing)return;
         await Refresh(false);
-        if(!vm.Demo&&vm.C.Monitoring&&vm.Info.Listening&&DateTime.Now>=due&&!checking&&!probing){
+        if(scan==null)return;
+        outages=vm.Info.Listening?0:outages+1;
+        if(!vm.Demo&&vm.C.Monitoring&&DateTime.Now>=backoff&&vm.Info.Listening&&DateTime.Now>=due&&!checking&&!probing){
             due=DateTime.Now.AddSeconds(vm.C.Interval);await TestNow(null,true);
         }
+        await Recover();
     }
     void ToggleMonitor(){
         vm.C.Monitoring=!vm.C.Monitoring;due=DateTime.MinValue;Save(vm.C.Monitoring?"已开启定时测速":"已关闭定时测速");
@@ -44,6 +46,10 @@ public partial class Shell {
         var state=vm;int version=revision;
         (int? Ms,string Note) result=state.Demo?(86,"HTTP 401 · 接口可达"):await Probe(p);
         if(state!=vm||version!=revision)return result;
+        if(p==vm.Current&&RecoveryPolicy.BackOff(result.Note)){
+            backoff=DateTime.Now.AddMinutes(5);failedTests=0;
+            Record("限流或上游错误，暂停自动测速与恢复 5 分钟",true);
+        }else if(p==vm.Current&&result.Ms!=null){backoff=DateTime.MinValue;failedTests=0;}
         var sample=new Sample(DateTime.Now,result.Ms);
         if(p==vm.Current){
             vm.Data.Add(sample);vm.Data.RemoveAll(x=>x.At<DateTime.Now.AddDays(-7));
@@ -53,11 +59,12 @@ public partial class Shell {
         return result;
     }
     async Task TestNow(Profile? target=null,bool quiet=false){
-        if(probing||checking){if(!quiet)Say("正在测速，请稍候");return;}
+        if(probing||checking||fixing){if(!quiet)Say("正在测速，请稍候");return;}
         probing=true;
         try{
             var p=target??vm.Current;if(!quiet)Say("正在测试 "+p.Name+"…");
-            var r=await Measure(p);
+            var version=revision;var r=await Measure(p);
+            if(version==revision&&p==vm.Current)failedTests=r.Ms==null&&!RecoveryPolicy.BackOff(r.Note)?failedTests+1:0;
             if(!quiet)Say(p.Name+"  ·  "+r.Note+(r.Ms!=null?$"  ·  {r.Ms} ms":""));
             if(!quiet||page is 0 or 3 or 6)Draw();
         }finally{probing=false;}
@@ -81,7 +88,7 @@ public partial class Shell {
                 using var proc=Process.Start(info)!;await proc.WaitForExitAsync();
                 await Refresh(false);
                 if(proc.ExitCode!=0){Go(4);Say("未完成配置，请核对安全防护页");return;}
-                if(resume!=null&&vm.C.Apps.Contains(resume))StartTarget(resume);else Say("Codex 防直连已配置");
+                if(resume!=null&&vm.C.Apps.Contains(resume))StartTarget(resume);else {Say("Codex 防直连已配置");if(page==5)await Diagnose();}
             }catch(Exception ex){Say("未完成授权 · "+ex.Message);}
         });
     }
@@ -130,7 +137,7 @@ public partial class Shell {
     async void StartTarget(Target a){
         HideForm();
         if(render)return;
-        if(starting||discovering){Say("正在进行启动检查");return;}
+        if(starting||discovering||fixing){Say("正在进行启动检查");return;}
         var state=vm;var p=vm.C.Resolve(a);
         if(!File.Exists(a.File)){
             Confirm("未找到应用","请确认应用已经安装并启用执行别名。重新扫描可修复失效的 Codex 路径。","重新扫描",async ()=>{HideForm();await Discover();});return;
@@ -154,7 +161,7 @@ public partial class Shell {
                 }
             }
             var probe=await Measure(p);
-            if(probe.Ms==null&&ProxyDiscovery.Automatic(vm.C,p)&&state==vm&&vm.C.Resolve(a)==p&&await ProxyDiscovery.Detect(p) is Profile alt&&alt!=p&&state==vm&&vm.C.Resolve(a)==p){
+            if(probe.Ms==null&&!RecoveryPolicy.BackOff(probe.Note)&&ProxyDiscovery.Automatic(vm.C,p)&&state==vm&&vm.C.Resolve(a)==p&&await ProxyDiscovery.Detect(p) is Profile alt&&alt!=p&&state==vm&&vm.C.Resolve(a)==p){
                 vm.C.Profiles[vm.C.Profiles.IndexOf(p)]=alt;vm.C.AutoProxy=true;p=alt;
                 Save("已切换至验证通过的端口");probe=await Measure(p);
             }

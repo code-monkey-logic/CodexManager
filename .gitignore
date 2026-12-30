@@ -12,3 +12,5 @@ obj/
 config.json
 TestResults/
 publish/
+providers.dat*
+settings.json

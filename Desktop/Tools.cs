@@ -35,7 +35,7 @@ public partial class Shell {
         });
     }
     void Diagnostics(){
-        var box=V(Pair(H(Square("Stethoscope",Blue,48).Space(r:14),V(T("连接检查",18,Ink,630),T("从本机代理到 Codex 接口",13,Soft).Space(t:4)).Mid()),Btn(checking?"检测中…":"开始诊断","Play",()=>_=Diagnose(),true)));
+        var box=V(Pair(H(Square("Stethoscope",Blue,48).Space(r:14),V(T("连接检查",18,Ink,630),T("从本机代理到 Codex 接口",13,Soft).Space(t:4)).Mid()),H(Btn(fixing?"处理中…":"一键修复",null,()=>_=Repair()).Space(r:8),Btn(checking?"检测中…":"开始诊断","Play",()=>_=Diagnose(),true))));
         if(checks.Count==0)box.Children.Add(T("检查本地端口、防火墙规则和应用连接，并通过当前代理进行一次未登录的接口测试。",14,Soft,400,true).Space(t:20));
         foreach(var row in checks){
             string c=row.Pass==true?Green:row.Pass==false?Orange:Soft;
@@ -44,28 +44,33 @@ public partial class Shell {
             box.Children.Add(Rule().Space(t:15,b:15));box.Children.Add(left);
         }
         Put(Card(box));
-        var s=vm.Info;
-        Put(Card(V(T("Codex 最近 15 分钟",16,Ink,600),T($"WebSocket 握手成功   {s.Handshakes?.ToString()??"—"} 次         请求重试   {s.Retry?.ToString()??"—"} 次         其中超时   {s.Timeouts?.ToString()??"—"} 次",14,Soft,400,true).Space(t:12))));
+        ReportPanel();
+        var s=report?.Stats??vm.Info;
+        Put(Card(V(T("Codex 最近 15 分钟",16,Ink,600),T($"握手 {s.Handshakes?.ToString()??"—"} 次    疑似中断 {s.Disconnects?.ToString()??"—"} 次    重试 {s.Retry?.ToString()??"—"} 次    超时 {s.Timeouts?.ToString()??"—"} 次",14,Soft,400,true).Space(t:12))));
         Put(Help("如何解读结果","HTTP 401 等响应可以说明接口可达，不能确认账号和实际对话状态。握手为零可能是连接正在复用，破折号表示暂无记录。"));
     }
-    async Task Diagnose(){
-        if(checking||busy){Say("正在检测，请稍候");return;}
-        checking=true;checks.Clear();Draw();
+    async Task Diagnose(bool fromRepair=false){
+        if(checking||busy||request!=null||starting||discovering||fixing&&!fromRepair){Say("正在检测，请稍候");return;}
+        checking=true;ResetReport();Draw();
         try{
             int version=revision;
             await Refresh(false);var s=vm.Info;
             if(version!=revision||!vm.Demo&&scan==null)return;
-            checks.Add(("本地代理",vm.Current.Name+"  ·  "+vm.Current.Address+(s.Listening?" 正在监听":" 未监听，请启动代理客户端"),s.Listening));
-            checks.Add(("防直连规则",$"已匹配 {s.Covered} / {s.Total} 条规则，"+(vm.Protected?"防火墙已启用":"请查看安全防护"),vm.Protected));
-            checks.Add(("应用连接",$"{s.Via} 条到所选本机代理，{s.Other} 条其他远端 TCP 443 连接",s.Other>0?false:s.Via>0?true:null));
+            var app=vm.C.Apps.First(a=>a.Id=="codex");
+            var p=vm.C.Resolve(app);
+            var installed=render||File.Exists(app.File)&&Complete(CodexPaths());
+            bool listening=render||Listening(p.Port);
+            int via=vm.Counts.GetValueOrDefault("codex");
+            checks.Add(("Codex 安装",installed?"已定位桌面应用和命令行组件":"安装文件缺失，请先启动一次 Codex",installed));
+            checks.Add(("本地代理",p.Name+" · "+p.Address+(listening?" 正在监听":" 未监听"),listening));
+            checks.Add(("防直连规则",$"已匹配 {s.Covered} / {s.Total} 条规则   ·   "+vm.Protection,vm.Protected));
+            checks.Add(("应用连接",$"Codex 有 {via} 条代理连接，全部受管应用有 {s.Other} 条其他远端 TCP 443 连接",via>0?true:null));
             Draw();
-            if(render||vm.Demo)await Task.Delay(320);
-            if(s.Listening){
-                var result=await Measure(vm.Current);
-                if(version!=revision)return;
-                checks.Add(("Codex 接口",result.Note+(result.Ms!=null?$"  ·  {result.Ms} ms":""),result.Ms!=null));
-            } else checks.Add(("Codex 接口","未检测到监听，已跳过接口测试",null));
-            checks.Add(("WebSocket 记录",s.Handshakes>0?$"近期成功握手 {s.Handshakes} 次":"暂无握手记录",s.Handshakes>0?true:null));
+            (int? Ms,string Note) result=listening?await Measure(p):(null,"代理未监听，已跳过");
+            if(version!=revision)return;
+            checks.Add(("Codex 接口",result.Note+(result.Ms!=null?$"  ·  {result.Ms} ms":""),listening?result.Ms!=null:null));
+            int? status=RecoveryPolicy.HttpStatus(result.Note);
+            report=new(s with{Listening=listening},installed,vm.Running.Contains("codex"),result.Ms,status,result.Note=="请求超时",via);
             Record("完成连接诊断",checks.Any(c=>c.Pass==false));
         }finally{checking=false;Draw();}
     }
@@ -89,8 +94,8 @@ public partial class Shell {
         }
     }
     void ExportReport(){
-        if(checking||checks.Count==0){Say("请先完成连接诊断");return;}
-        Export("连接诊断",string.Join("\n",checks.Select(x=>$"{x.Title}    {x.Detail}")));
+        if(checking||report==null){Say("请先完成连接诊断");return;}
+        Export("连接诊断",report.Summary()+"\n\n"+report.Finding());
     }
     void ExportLog()=>Export("运行日志",string.Join("\n",vm.Feed.Where(e=>filter==0||e.Warn).Select(e=>$"{e.At:g}  {e.Text}")));
     void Settings(){
@@ -105,14 +110,15 @@ public partial class Shell {
         }
         Section("通用",
             ("外观","应用于所有页面",Seg(["浅色","深色"],Dark?1:0,i=>{if((i==1)!=Dark)Theme();})),
-            ("本机配置","查找应用和本机代理，保留手动设置",Btn("重新扫描",null,async ()=>await Discover())),
+            ("本机配置","扫描程序、验证代理并检查防直连",Btn("一键初始化",null,Wizard)),
+            ("AI 辅助分析","管理平台、账号、模型和 API Key",Btn("AI 服务",null,()=>Go(8))),
             ("软件更新",updateNote,Btn(updating?"请稍候…":"检查更新",null,CheckUpdate)),
             ("关闭时收至系统托盘","在后台继续监控，右键托盘图标可退出",Toggle(c.Tray,()=>{c.Tray=!c.Tray;Save("托盘设置已更新");},"收至托盘")));
         Section("监控与守护",
             ("定时测速","定期通过当前代理访问 Codex 接口",Toggle(c.Monitoring,ToggleMonitor,"开启定时测速")),
             ("测速间隔","本机连接状态每 15 秒检查一次",Seg(["30 秒","1 分钟","5 分钟"],Array.IndexOf(new[]{30,60,300},c.Interval),i=>{c.Interval=new[]{30,60,300}[i];due=DateTime.MinValue;Save("已更改测速间隔");})),
             ("断开提醒","本地端口停止监听时通知我",Toggle(c.Alerts,()=>{c.Alerts=!c.Alerts;Save("已更改通知偏好");},"断开提醒")),
-            ("自动恢复代理","仅尝试恢复已授权的代理客户端",Toggle(c.Recover,()=>{c.Recover=!c.Recover;Save("已更新自动恢复设置");},"自动恢复")));
+            ("自动恢复代理","连续两次失败后尝试恢复已授权客户端和自动端口，每 5 分钟最多一次",Toggle(c.Recover,()=>{c.Recover=!c.Recover;Save("已更新自动恢复设置");},"自动恢复")));
         void Browse(){
             if(Pick() is not string file)return;
             if(!ProxyDiscovery.CanStart(file)){Say("请选择受支持的代理客户端 EXE");return;}

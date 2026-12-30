@@ -44,20 +44,22 @@ public static class Native {
         }
         return result;
     }
-    static (int?,int?,int?) Events(){
+    static (int?,int?,int?,int?) Events(){
         try{
             var dir=Environment.GetEnvironmentVariable("CODEX_HOME")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".codex");
             var file=Directory.GetFiles(dir,"logs_*.sqlite").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
-            if(file==null)return (null,null,null);
+            if(file==null)return (null,null,null,null);
             using var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=file,Mode=SqliteOpenMode.ReadOnly,Pooling=false,DefaultTimeout=1}.ToString());
             db.Open();using var q=db.CreateCommand();
             q.CommandText=@"SELECT COALESCE(sum(target='codex_core::responses_retry' AND level IN ('WARN','ERROR')),0),
                 COALESCE(sum(target='codex_core::responses_retry' AND level IN ('WARN','ERROR') AND feedback_log_body LIKE '%request_timeout%'),0),
-                COALESCE(sum(target='codex_api::endpoint::responses_websocket' AND feedback_log_body LIKE '%successfully connected%status=101%'),0)
+                COALESCE(sum(target='codex_api::endpoint::responses_websocket' AND feedback_log_body LIKE '%successfully connected%status=101%'),0),
+                COALESCE(sum(target='codex_api::endpoint::responses_websocket' AND level IN ('WARN','ERROR') AND
+                    (feedback_log_body LIKE '%disconnect%' OR feedback_log_body LIKE '%connection closed%' OR feedback_log_body LIKE '%reset by peer%')),0)
                 FROM logs WHERE ts>=unixepoch()-900 AND target IN ('codex_api::endpoint::responses_websocket','codex_core::responses_retry')";
-            using var r=q.ExecuteReader();if(r.Read())return (r.GetInt32(0),r.GetInt32(1),r.GetInt32(2));
+            using var r=q.ExecuteReader();if(r.Read())return (r.GetInt32(0),r.GetInt32(1),r.GetInt32(2),r.GetInt32(3));
         }catch(Exception e){Log.Debug("Statistics unavailable {Type}",e.GetType().Name);}
-        return (null,null,null);
+        return (null,null,null,null);
     }
     public static List<string> CodexPaths(){
         var result=new List<string>();
@@ -138,9 +140,9 @@ public static class Native {
             dynamic policy=Policy();enabled=Enabled(policy);
             foreach(var file in paths)if(CheckRule(policy,Prefix,file)||CheckRule(policy,Legacy,file))applied.Add(file);
         }catch{}
-        var (retry,timeout,ws)=Events();int port=cfg.Selected().Port;
+        var (retry,timeout,ws,drops)=Events();int port=cfg.Selected().Port;
         bool missing=!paths.Any(s=>s.EndsWith(@"\ChatGPT.exe",StringComparison.OrdinalIgnoreCase))||!paths.Any(s=>s.EndsWith(@"\codex.exe",StringComparison.OrdinalIgnoreCase));
-        return new(new(listen.Any(r=>r.Port==port),counts.Values.Sum(),outside,retry,timeout,ws,applied.Count,paths.Count+(missing?1:0),enabled,parents.Count>0,ports.Contains(port)),running,counts,ports,paths,applied);
+        return new(new(listen.Any(r=>r.Port==port),counts.Values.Sum(),outside,retry,timeout,ws,applied.Count,paths.Count+(missing?1:0),enabled,parents.Count>0,ports.Contains(port),drops),running,counts,ports,paths,applied);
     }
     public static bool OwnRule(string file){try{return CheckRule(Policy(),Prefix,file);}catch{return false;}}
     public static bool Listening(int port)=>Connections().Any(r=>r.Listening&&r.Port==port&&(r.Address.Equals(IPAddress.Loopback)||r.Address.Equals(IPAddress.Any)));

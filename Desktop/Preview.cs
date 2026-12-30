@@ -10,9 +10,10 @@ public partial class Shell {
                 rt.Render(Frame);var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(rt));
                 using var stream=File.Create(Path.Combine(output!,id+".png"));enc.Save(stream);
             }
-            for(int n=0;n<8;n++){
+            for(int n=0;n<9;n++){
                 Go(n);if(n==5)await Diagnose();await Capture(n.ToString());
             }
+            EditProvider(null,Preset.All[3]);await Capture("provider");HideForm();
             Go(1);EditApp(vm.C.Apps[1]);await Capture("editor");HideForm();Go(0);Theme();await Capture("night");
             Theme();Width=925;Height=650;await Capture("compact");
             if(inspect){
