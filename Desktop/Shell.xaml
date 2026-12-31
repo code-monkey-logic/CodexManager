@@ -4,7 +4,7 @@
  Width="1150" Height="754" MinWidth="920" MinHeight="615"
  WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
  AllowsTransparency="True" Background="Transparent" Title="Codex Manager" Icon="Assets/Manager.ico"
- FontFamily="pack://application:,,,/Assets/#JetBrains Mono, Microsoft YaHei UI, Segoe UI" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale"
+ FontFamily="Segoe UI, Microsoft YaHei UI" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale"
  UseLayoutRounding="True" SnapsToDevicePixels="True">
  <WindowChrome.WindowChrome>
   <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
@@ -24,11 +24,11 @@
     </DockPanel>
    </Border>
    <Grid x:Name="Pane" Grid.Column="1" Margin="30,0">
-    <Grid.RowDefinitions><RowDefinition Height="84"/><RowDefinition/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="76"/><RowDefinition/></Grid.RowDefinitions>
     <DockPanel Background="Transparent" MouseLeftButtonDown="DragTitle">
      <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-      <TextBlock x:Name="PageTitle" Text="{Binding Title}" FontSize="26" FontWeight="Bold" VerticalAlignment="Center"/>
+      <TextBlock x:Name="PageTitle" Text="{Binding Title}" FontSize="25" FontWeight="Bold" VerticalAlignment="Center"/>
       <ContentControl x:Name="Mode" Margin="13,2,0,0" VerticalAlignment="Center"/>
      </StackPanel>
     </DockPanel>
@@ -37,9 +37,9 @@
     </ScrollViewer>
    </Grid>
    <Border Grid.ColumnSpan="2" x:Name="Overlay" Background="#52212F48" Visibility="Collapsed" CornerRadius="16" MouseLeftButtonDown="DismissOverlay">
-    <Border x:Name="Dialog" Width="490" CornerRadius="20" Padding="26" HorizontalAlignment="Center" VerticalAlignment="Center">
+    <Border x:Name="Dialog" Width="490" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="27" Padding="26" HorizontalAlignment="Center" VerticalAlignment="Center">
      <Border.Effect><DropShadowEffect Opacity="0.18" BlurRadius="40" ShadowDepth="8"/></Border.Effect>
-     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <ScrollViewer x:Name="DialogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel x:Name="Form" Margin="1"/>
      </ScrollViewer>
     </Border>

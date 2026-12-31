@@ -44,21 +44,21 @@ public static class Discovery {
 public partial class Shell {
     bool discovering;
     async Task Discover(bool initial=false){
-        if(discovering||fixing||busy||starting||checking||probing){Say("检测中，请稍后再试");return;}
+        if(discovering||routing||batching||fixing||busy||starting||checking||probing){Say(L("检测中，请稍后再试","Test in progress. Try again shortly."));return;}
         discovering=true;
         try{
-            Say("正在扫描本机应用并验证代理…");
+            Say(L("正在扫描本机应用并验证代理…","Scanning local apps and testing proxies…"));
             int current=revision;
-            var copy=System.Text.Json.JsonSerializer.Deserialize<Config>(System.Text.Json.JsonSerializer.Serialize(vm.C))!;
+            var copy=vm.C.Copy();
             var c=await Task.Run(()=>Discovery.Find(copy));
-            if(current!=revision){Say("配置已变更，请重新扫描");return;}
+            if(current!=revision){Say(L("配置已变更，请重新扫描","Settings changed. Scan again."));return;}
             store!.Save(c);InitLocal();revision++;ResetReport();outages=failedTests=0;Rebuild();
             await Refresh(false);
             if(initial&&vm.C.Apps.Any(a=>a.Id=="codex"&&a.Block)&&!vm.Protected&&scan!=null){
                 GuideRules();return;
             }
-            Say($"已保存 · 找到 {c.Apps.Count(a=>File.Exists(a.File))} 个应用 · {c.Selected().Address} "+(vm.Info.Listening?"已监听":"未监听"));
-        }catch(Exception ex){Say("扫描失败 · "+ex.Message);}
+            Say(L($"已保存 · 找到 {c.Apps.Count(a=>File.Exists(a.File))} 个应用 · {c.Selected().Address} ",$"Saved · {c.Apps.Count(a=>File.Exists(a.File))} apps · {c.Selected().Address} ")+(vm.Info.Listening?L("已监听","Listening"):L("未监听","Offline")));
+        }catch(Exception ex){Say(L("扫描失败 · ","Scan failed · ")+ex.Message);}
         finally{discovering=false;}
     }
 }

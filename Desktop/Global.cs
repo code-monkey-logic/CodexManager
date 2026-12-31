@@ -15,3 +15,4 @@ global using CommunityToolkit.Mvvm.ComponentModel;
 global using Serilog;
 global using static Manager.UI;
 global using static Manager.Native;
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Tests")]

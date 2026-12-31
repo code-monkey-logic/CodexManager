@@ -35,9 +35,9 @@ public static class ProxyDiscovery {
         foreach(var proc in Process.GetProcesses())using(proc){
             try{if(Family(proc.ProcessName+".exe") is string name)owners[proc.Id]=name;}catch{}
         }
-        return Candidates(Connections(),owners,preferred);
+        return Candidates(Connections().Where(s=>!NodeCore.Private(s)),owners,preferred);
     }
-    public static bool Automatic(Config c,Profile p)=>p.Id=="default"&&(c.AutoProxy??(p==new Profile("default","v2rayN",10808)));
+    public static bool Automatic(Config c,Profile p)=>!c.Apps.Any(a=>a.ProfileId==p.Id)&&!Failover.Enabled(c)&&p.Id=="default"&&(c.AutoProxy??(p==new Profile("default","v2rayN",10808)));
     public static async Task<Profile?> Select(Profile current,List<Candidate> candidates,Func<Profile,CancellationToken,Task<bool>> test,CancellationToken ct){
         using var stop=CancellationTokenSource.CreateLinkedTokenSource(ct);
         using var gate=new SemaphoreSlim(3);
