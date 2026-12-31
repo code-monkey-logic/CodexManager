@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>CodexManager</AssemblyName>
     <RootNamespace>Manager</RootNamespace>
-    <Version>4.1.0</Version>
+    <Version>4.1.1</Version>
     <ApplicationIcon>Assets\Manager.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>

@@ -9,12 +9,39 @@ public partial class Shell {
     void Confirm(string title,string note,string label,Action action){
         Modal(title);Form.Children.Add(T(note,14,Soft,400,true));Footer(label,action);
     }
+    Button RemoveButton(Target target){
+        var button=Btn(L("移除","Remove"),null,()=>ConfirmRemoval(target),plain:true,color:Red);
+        button.ToolTip=L("从列表移除 ","Remove from list · ")+target.Name;
+        System.Windows.Automation.AutomationProperties.SetName(button,L("移除 ","Remove ")+target.Name);
+        return button;
+    }
+    void ConfirmRemoval(Target app){
+        if(app.Id=="codex"||!vm.C.Apps.Contains(app))return;
+        var cfg=vm.C;
+        Confirm(L("移除应用","Remove app"),
+            L($"确定从管理列表移除「{app.Name}」吗？\n\n仅移除这条应用配置，不卸载程序、不关闭进程，也不会修改系统代理或防火墙规则。",
+              $"Remove {app.Name} from the list?\n\nOnly its Manager settings will be removed. The program, running processes, system proxy and firewall rules stay unchanged."),
+            L("确认移除","Confirm removal"),()=>{
+                if(Exclusive){Say(L("请稍后重试","Try again later"));return;}
+                if(cfg!=vm.C||!cfg.Apps.Contains(app)){HideForm();Say(L("配置已变化，请重试","Settings changed. Try again."));return;}
+                if(!vm.Demo&&OwnRule(app.File)){
+                    Confirm(L("防直连规则仍有效","Protection still active"),L("请先检查并移除该应用的防直连规则。","Review and remove this app’s protection rule first."),L("安全防护","Protection"),()=>Go(4));return;
+                }
+                if(NodeCore.Special(app.ProfileId)&&CoreFor(cfg.DedicatedPort(app)).Active){
+                    Confirm(L("独立节点运行中","Dedicated node running"),L("请先停止此应用的独立节点，再移除应用。","Stop this app’s dedicated node before removing it."),L("管理节点","Manage node"),()=>NodeDialog(app));return;
+                }
+                if(!cfg.RemoveApp(app))return;
+                Save(L("已移除 ","Removed ")+app.Name);
+                if(!vm.Demo)_=Refresh(false);
+            });
+    }
     void Applications(){
         var items=V(Pair(T(L("应用与代理","Apps and proxies"),17,Ink,620),T(L($"共 {vm.C.Apps.Count} 个应用",$"{vm.C.Apps.Count} apps"),13,Soft)).Space(b:10));
         foreach(var a in vm.C.Apps){
             var on=vm.Running.Contains(a.Id);var p=vm.C.Resolve(a);
             var controls=H(Chip(on?L("运行中","Running"):L("未运行","Stopped"),on?Green:Muted).Space(r:16),
                 Btn(on?L("打开","Open"):L("启动","Launch"),"Play",()=>StartTarget(a)).Space(r:8),Btn(L("节点","Route"),null,()=>NodeDialog(a),plain:true).Space(r:5),Glyph("Edit",()=>EditApp(a),L("编辑 ","Edit ")+a.Name),Glyph("ChevronRight",()=>AppDetails(a),L("查看详情","View details")));
+            if(a.Id!="codex")controls.Children.Insert(4,RemoveButton(a).Space(l:3,r:3));
             var caption=V(T(a.Name,15,Ink,600),T((NodeCore.Special(a.ProfileId)?L("独立节点  ·  ","Dedicated  ·  "):a.ProfileId==""?L("跟随默认  ·  ","Default  ·  "):L("固定代理  ·  ","Pinned  ·  "))+p.Name+"  ·  "+p.Address,13,Soft).Space(t:4)).Mid().Space(14);
             var row=new DockPanel();row.Children.Add(Logo(a.Id,vm.Demo||a.Id=="codex"?"":a.File,40));row.Children.Add(Pair(caption,controls));
             items.Children.Add(Rule());items.Children.Add(row.Space(t:18,b:18));
@@ -87,12 +114,7 @@ public partial class Shell {
             switches.Children.Add(T(block?L("规则不完整时会停止启动。可在安全防护页单独配置。","Missing rules prevent launch. Configure them in Protection."):L("通过子进程环境变量传入代理，不修改系统设置。","Pass proxy variables to the child process only. System settings are unchanged."),12.5,Soft,400,true).Space(t:8));
         }
         Switches();Form.Children.Add(switches);
-        UIElement? remove=null;
-        if(app!=null&&!codex)remove=Btn(L("移除","Remove"),null,()=>Confirm(L("移除应用","Remove app"),L("将从管理列表移除 ","Remove from this list only · ")+app.Name+L("，保留程序和系统规则。",". Files and system rules will be kept."),L("移除","Remove"),()=>{
-            if(Exclusive){Say(L("请稍后重试","Try again later"));return;}
-            if(!vm.Demo&&OwnRule(app.File)){Say(L("请先在安全防护页移除该应用的规则","Remove the app’s rules in Protection first"));return;}
-            if(NodeCore.Special(app.ProfileId)&&CoreFor(vm.C.DedicatedPort(app)).Active){Say(L("请先停止该应用的独立节点","Stop this app’s node first"));return;}
-            vm.C.Apps.Remove(app);Save(L("应用已移除","App removed"));}),plain:true,color:Red);
+        UIElement? remove=app!=null&&!codex?RemoveButton(app):null;
         Footer(L("保存","Save"),()=>{
             string file=path.Text.Trim().Trim('"'),label=name.Text.Trim();
             if(label.Length is <1 or >36){Say(L("应用名称需要 1 至 36 个字符","App name must be 1–36 characters"));return;}

@@ -6,7 +6,7 @@
 
 ## 下载与更新
 
-[下载安装包（Windows x64）](https://github.com/code-monkey-logic/CodexManager/releases/download/v4.1.0/CodexManager-4.1.0-Setup-x64.exe) 或 [下载 Windows x64 单文件版](https://github.com/code-monkey-logic/CodexManager/releases/latest/download/CodexManager.exe)，放到可写目录后运行。在控制中心选择「一键初始化」扫描应用、验证代理并检查防直连规则，无需额外启动器。
+[下载安装包（Windows x64）](https://github.com/code-monkey-logic/CodexManager/releases/download/v4.1.1/CodexManager-4.1.1-Setup-x64.exe) 或 [下载 Windows x64 单文件版](https://github.com/code-monkey-logic/CodexManager/releases/latest/download/CodexManager.exe)，放到可写目录后运行。在控制中心选择「一键初始化」扫描应用、验证代理并检查防直连规则，无需额外启动器。
 
 在「设置」点击「检查更新」。发现新版后，确认下载即可校验 GitHub 提供的 SHA-256、备份旧程序为 CodexManager.exe.bak 并重启。更新需要访问 GitHub 及可用的 Windows PowerShell。v2.0.0 用户需要先手动下载一次。
 
@@ -22,6 +22,10 @@
 ## 应用分流和网络监控
 
 在「应用管理 → 添加应用」搜索正在运行的窗口、注册表 App Paths、开始菜单和桌面的本地程序，也可手动选择 EXE。保存前请核对路径。每个应用可以跟随管理器默认代理、固定本地代理或选择独立节点。管理器通过启动参数和子进程环境变量传递代理，部分程序会忽略这些设置。更换线路后请完全退出应用，再从管理器启动。
+
+在应用列表点击「移除」并确认即可取消管理。不会卸载程序或结束进程。内置 Codex 保留。若该应用仍有独立节点在运行或管理器创建的防直连规则，请先按提示处理。
+
+![应用管理，示例数据](docs/apps.png)
 
 独立节点需要另行安装 v2rayN 并启动其 Xray 内核。目前支持 VLESS + REALITY（TCP）。管理器只读访问本地节点数据库，在节点列表打开时每 10 秒刷新。保存的配置包含节点编号和备注。启动时通过标准输入将连接参数交给独立 Xray 进程。Codex 默认使用本机端口 17891，其他应用分配各自的回环端口。请保持管理器在托盘运行，退出会停止这些节点。
 

@@ -33,6 +33,7 @@ public class Config {
         copy.Profiles=[..Profiles];copy.Apps=[..Apps];copy.Priority=[..Priority];
         return copy;
     }
+    internal bool RemoveApp(Target target)=>target.Id!="codex"&&Apps.Remove(target);
     public Profile Selected()=>Profiles.First(p=>p.Id==Active);
     internal int AllocatePort(Target a,IEnumerable<int> listening){
         if(a.Id=="codex")return NodeCore.Port;

@@ -8,10 +8,10 @@ SetCompressorDictSize 32
 !include "x64.nsh"
 !include "WinVer.nsh"
 !ifndef SOURCE
-!define SOURCE "..\local410\CodexManager.exe"
+!define SOURCE "..\local411\CodexManager.exe"
 !endif
 !ifndef OUTPUT
-!define OUTPUT "..\CodexManager-4.1.0-Setup-x64.exe"
+!define OUTPUT "..\CodexManager-4.1.1-Setup-x64.exe"
 !endif
 !define PRODUCT "Codex Manager"
 !define APP "CodexManager.exe"
@@ -22,11 +22,11 @@ Name "${PRODUCT}"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\CodexManager"
 InstallDirRegKey HKCU "${ARP}" "InstallLocation"
-VIProductVersion "4.1.0.0"
+VIProductVersion "4.1.1.0"
 VIAddVersionKey "ProductName" "${PRODUCT}"
 VIAddVersionKey "FileDescription" "Codex Manager Setup (x64)"
-VIAddVersionKey "FileVersion" "4.1.0"
-VIAddVersionKey "ProductVersion" "4.1.0"
+VIAddVersionKey "FileVersion" "4.1.1"
+VIAddVersionKey "ProductVersion" "4.1.1"
 VIAddVersionKey "LegalCopyright" "Codex Manager contributors"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP}"
@@ -63,7 +63,7 @@ Function .onInit
   skiplang:
 FunctionEnd
 
-Section "Codex Manager 4.1.0 (x64)" Main
+Section "Codex Manager 4.1.1 (x64)" Main
   SectionIn RO
   SetShellVarContext current
   SetOutPath "$INSTDIR"
@@ -81,7 +81,7 @@ Section "Codex Manager 4.1.0 (x64)" Main
   StrCmp $Portable "yes" done
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "${ARP}" "DisplayName" "Codex Manager (x64)"
-  WriteRegStr HKCU "${ARP}" "DisplayVersion" "4.1.0"
+  WriteRegStr HKCU "${ARP}" "DisplayVersion" "4.1.1"
   WriteRegStr HKCU "${ARP}" "DisplayIcon" "$INSTDIR\${APP}"
   WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${ARP}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

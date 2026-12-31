@@ -61,6 +61,19 @@ public class Release41Tests {
         Assert.Equal(apps.Count,apps.Select(a=>a.File).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.NotEmpty(Bandwidth.Read());
     }
+    [Fact] public void RemoveOnlyChosenAppAndKeepExecutable(){
+        var store=Temporary();var cfg=new Config();
+        var path=store.PathName("dummy.exe");File.WriteAllText(path,"test");
+        var chosen=new Target("test","Test",path,"node:12",NodePort:17892);
+        cfg.Apps.Add(chosen);cfg.Apps.Add(new Target("keep","Keep","keep.exe",""));
+        store.Save(cfg);
+        Assert.False(cfg.RemoveApp(cfg.Apps[0]));
+        Assert.False(cfg.RemoveApp(chosen with{Name="stale"}));
+        Assert.True(cfg.RemoveApp(chosen));Assert.False(cfg.RemoveApp(chosen));
+        store.Save(cfg);
+        Assert.Equal(new[]{"codex","keep"},store.Read().Apps.Select(a=>a.Id));
+        Assert.Equal("test",File.ReadAllText(path));Assert.Single(store.Read().Profiles);
+    }
     [Fact] public void NoDuplicateApps(){
         var path=Path.Combine(Environment.SystemDirectory,"notepad.exe");
         Assert.True(File.Exists(path));

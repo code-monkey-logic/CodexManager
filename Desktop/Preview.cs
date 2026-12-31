@@ -23,6 +23,7 @@ public partial class Shell {
             for(int n=0;n<10;n++){
                 Go(n);if(n==5)await Diagnose();await Capture(n.ToString());
             }
+            Go(1);ConfirmRemoval(vm.C.Apps[1]);await Capture("remove");HideForm();
             Go(0);vm.C.Apps[0]=vm.C.Apps[0] with{ProfileId="node:1",NodeName=L("东京 · 专用线路","Tokyo")};NodeDialog();await Capture("node");vm.C.Apps[0]=vm.C.Apps[0] with{ProfileId="",NodeName=null};HideForm();SwitchProxy();await Capture("switch");HideForm();
             CommandMenu();await Capture("commands");HideForm();
             Go(7);FontDialog();await Capture("font");HideForm();
