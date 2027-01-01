@@ -43,7 +43,7 @@ public partial class Shell {
         }
         Tile(L("切换代理","Switch"),"Globe",Blue,SwitchProxy);
         Tile(L("立即测速","Test now"),"Flash",Orange,()=>_=TestNow());
-        Tile(L("AI 服务","AI profiles"),"Sparkle",Purple,()=>Go(8));
+        Tile(L("独立节点","Codex route"),"Globe",Purple,NodeDialog);
         Tile(L("备份恢复","Backups"),"History",Green,()=>JumpSettings(3));
         var header=Pair(T(L("快捷操作","Quick actions"),15,Ink,620),Btn("Ctrl + K",null,CommandMenu,plain:true,height:24,color:Soft));
         var box=Card(V(header.Space(5,0,5,5),shortcuts).Mid(),compactHeight?10:13);
@@ -57,7 +57,6 @@ public partial class Shell {
         var searchBar=new Grid();searchBar.Children.Add(field);searchBar.Children.Add(hint);
         Form.Children.Add(searchBar);var list=V();Form.Children.Add(list.Space(t:10));
         var actions=new List<(string Name,string Icon,Action Run,string Tags)>{
-            (L("用量与费用","Usage and cost"),"Sparkle",UsageDialog,"Token 费用 统计"),
             (L("扫描本地应用","Scan local apps"),"Apps",ScanApps,"添加 app"),
             (L("Codex 独立节点","Codex route"),"Globe",NodeDialog,"v2rayN 系统代理 分流 node"),
             (L("切换默认代理","Switch default proxy"),"Globe",SwitchProxy,"proxy 切换"),

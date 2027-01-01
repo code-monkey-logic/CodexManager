@@ -14,7 +14,7 @@ public partial class Shell : Window {
     Forms.NotifyIcon? tray;
     Watcher? watcher;
     DateTime due,lastRecovery;
-    readonly string[] symbols=["Grid","Apps","Globe","Pulse","ShieldCheckmark","Stethoscope","DocumentText","Settings","Globe","Alert"];
+    readonly string[] symbols=["Grid","Apps","Globe","Pulse","ShieldCheckmark","Stethoscope","DocumentText","Settings","Alert"];
     public Shell(string[] args){
         InitializeComponent();DataContext=vm;
         render=args.Contains("--render");
@@ -55,10 +55,10 @@ public partial class Shell : Window {
             if(a.Key==Key.Escape)HideForm();
             if(Overlay.Visibility!=Visibility.Visible&&a.Key==Key.F5)_=Refresh(true);
             if(Overlay.Visibility!=Visibility.Visible&&Keyboard.Modifiers==ModifierKeys.Control){
-                if(a.Key>=Key.D1&&a.Key<=Key.D9){
-                    int n=a.Key-Key.D1;Go(n==7?8:n==8?7:n);a.Handled=true;
+                if(a.Key>=Key.D1&&a.Key<=Key.D8){
+                    int n=a.Key-Key.D1;Go(n);a.Handled=true;
                 }else if(a.Key==Key.K){CommandMenu();a.Handled=true;}
-                else if(a.Key==Key.N){Go(9);a.Handled=true;}
+                else if(a.Key==Key.N){Go(8);a.Handled=true;}
                 else if(a.Key==Key.OemComma){settingsTab=0;Go(7);a.Handled=true;}
             }
             if(a.Key==Key.W&&Keyboard.Modifiers==ModifierKeys.Control)Close();
@@ -137,7 +137,7 @@ public partial class Shell : Window {
         var b=Hit(H(I(symbols[n],20,on?c:Soft,on).Space(r:small?9:12),navText),
             ()=>Go(n),on?Tint:"Transparent",19,compactHeight?33:39,13,null,Dashboard.Pages[n]);
         b.HorizontalContentAlignment=HorizontalAlignment.Left;
-        b.ToolTip=Dashboard.Pages[n]+"   Ctrl+"+(n==8?8:n==7?9:n+1);
+        b.ToolTip=Dashboard.Pages[n]+"   Ctrl+"+(n+1);
         if(on)b.Background=Dark?Grad("#423E96FF","#353E79EC"):Grad("#FAFFFFFF","#AFFFFFFF");
         return b.Space(b:2);
     }
@@ -151,7 +151,6 @@ public partial class Shell : Window {
             if(i==0||i==3)MenuPanel.Children.Add(T(i==0?L("工作区","Workspace"):L("工具与服务","Tools & services"),12,Muted,500).Space(13,i==0?4:16,0,9));
             MenuPanel.Children.Add(Nav(i));
         }
-        MenuPanel.Children.Add(Nav(8));
         RailBottom.Children.Add(Nav(7));RailBottom.Children.Add(Rule().Space(9,7,9,11));
         RailBottom.Children.Add(Pair(T(L("版本  ","Version  ")+Updates.Current,12.5,Soft),Glyph(Dark?"WeatherSunny":"WeatherMoon",Theme,L("切换外观","Toggle theme"))).Space(13,0,3));
         Mode.Content=Hit(H(I(vm.Demo?"Eye":"Desktop",15,Soft).Space(r:5),T(vm.Demo?L("示例预览","Preview"):L("本机模式","Local"),12,Soft,500)),()=>{settingsTab=0;Go(7);},Dark?"#2E3440":"#E9EDF3",12,25,9,null,L("本机设置","Local settings"));
@@ -167,13 +166,12 @@ public partial class Shell : Window {
             case 4:Actions.Children.Add(Btn(L("检查规则","Check rules"),"ShieldCheckmark",()=>_=Refresh(true)));break;
             case 5:Actions.Children.Add(Btn(L("导出报告","Export report"),"ArrowDownload",ExportReport));break;
             case 6:Actions.Children.Add(Btn(L("导出日志","Export log"),"ArrowDownload",ExportLog));break;
-            case 8:Actions.Children.Add(Btn(L("自定义配置","Custom profile"),"Add",()=>EditProvider(),true));break;
             case 9:
                 var markAll=Btn(L("全部已读","Mark all read"),null,()=>{MarkMessages();Draw();});
                 markAll.IsEnabled=Unread>0;Actions.Children.Add(markAll);break;
             case 7:Actions.Children.Add(Btn(L("退出管理器","Exit Manager"),null,Quit));break;
         }
-        switch(page){case 0:Overview();break;case 1:Applications();break;case 2:Profiles();break;case 3:Monitor();break;case 4:Protection();break;case 5:Diagnostics();break;case 6:Logs();break;case 7:Settings();break;case 8:Providers();break;case 9:NotificationCenter();break;}
+        switch(page){case 0:Overview();break;case 1:Applications();break;case 2:Profiles();break;case 3:Monitor();break;case 4:Protection();break;case 5:Diagnostics();break;case 6:Logs();break;case 7:Settings();break;case 8:NotificationCenter();break;}
     }
     void Theme()=>SetTheme(Dark?0:1);
     async void Say(string message){

@@ -46,7 +46,7 @@ public partial class Shell {
     void AddRepair(StackPanel panel,Report r){
         var available=ChoicesFor(r);
         var choice=recommendation is Remedy ai&&available.Contains(ai)?ai:available[0];
-        string source=choice==recommendation?L("AI 建议","AI suggestion"):L("本机建议","Local suggestion");
+        string source=L("本机建议","Local suggestion");
         var label=V(T(source,12,Soft),T(RepairPlan.Label(choice),14,Ink,550,true).Space(t:4)).Space(r:8);
         var button=Btn(choice switch{
             Remedy.Wait=>L("查看日志","Activity"),Remedy.SelectRoute=>L("选择线路","Routes"),
@@ -68,7 +68,7 @@ public partial class Shell {
             Remedy.Rescan=>L("将保留配置快照，重新识别应用、客户端和允许自动识别的代理端口。已固定的线路保持不变。","Keeps a settings snapshot and rescans apps, clients and automatic ports. Pinned routes stay fixed."),
             _=>L("不更改配置。","No settings changes.")
         };
-        Confirm(RepairPlan.Label(action),note+L("\n执行后发送未登录的接口探测，不会调用 AI 或执行模型返回的命令。","\nRetests without login. No AI calls or model commands."),L("执行并复测","Run and retest"),async ()=>{
+        Confirm(RepairPlan.Label(action),note+L("\n执行后发送未登录的接口探测。","\nRetests without login."),L("执行并复测","Run and retest"),async ()=>{
             HideForm();
             if(rev!=revision||Exclusive||!ReferenceEquals(report,r)||!ChoicesFor(r).Contains(action)){Say(L("状态已变化，请重新诊断","State changed. Diagnose again."));return;}
             if(action==Remedy.Rescan){await Repair();return;}

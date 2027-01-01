@@ -45,10 +45,10 @@ public partial class Shell {
     }
     void About(){
         Put(Card(H(Square("Desktop",Blue,49).Space(r:15),V(T("Codex Manager",19,Ink,610),
-            T($"v{Updates.Current}   ·   Windows x64   ·   {Preset.All.Length} "+L("条 AI 预设","AI presets"),13,Soft).Space(t:4)))));
+            T($"v{Updates.Current}   ·   Windows x64",13,Soft).Space(t:4)))));
         var box=V(T(L("键盘快捷键","Keyboard shortcuts"),16,Ink,600).Space(b:8));
         foreach(var (label,keys) in new[]{
-            (L("按侧栏顺序切换页面","Switch pages in sidebar order"),"Ctrl + 1 … 9"),
+            (L("按侧栏顺序切换页面","Switch pages in sidebar order"),"Ctrl + 1 … 8"),
             (L("快速查找","Quick actions"),"Ctrl + K"),
             (L("通知中心","Notifications"),"Ctrl + N"),
             (L("打开设置","Open settings"),"Ctrl + ,"),

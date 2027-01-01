@@ -48,7 +48,7 @@ public partial class Shell {
     string? repairNote;
     void ResetReport(){recommendation=null;checks.Clear();report=null;advice=null;repairNote=null;}
     void Wizard(){
-        Confirm(L("一键初始化","Quick setup"),L("1   扫描 Codex、已安装应用和代理客户端。\n\n2   验证本机代理端口并探测 Codex 接口，保留手动配置。\n\n3   检查防直连规则并给出处理建议。\n\n启动未授权的客户端和修改防火墙都需另行确认。初始化不会调用 AI。","1   Find Codex, installed apps and proxy clients.\n\n2   Verify local ports and the Codex API. Keep manual settings.\n\n3   Review protection rules and suggest next steps.\n\nLaunching a new client and changing firewall rules require separate approval. Setup does not use AI."),L("开始初始化","Start setup"),()=>_=Repair(true));
+        Confirm(L("一键初始化","Quick setup"),L("1   扫描 Codex、已安装应用和代理客户端。\n\n2   验证本机代理端口并探测 Codex 接口，保留手动配置。\n\n3   检查防直连规则并给出处理建议。\n\n启动未授权的客户端和修改防火墙都需另行确认。","1   Find Codex, installed apps and proxy clients.\n\n2   Verify local ports and the Codex API. Keep manual settings.\n\n3   Review protection rules and suggest next steps.\n\nLaunching a new client and changing firewall rules require separate approval."),L("开始初始化","Start setup"),()=>_=Repair(true));
     }
     static bool AlreadyRunning(string path){
         var instances=Process.GetProcessesByName(Path.GetFileNameWithoutExtension(path));
@@ -117,18 +117,9 @@ public partial class Shell {
             var r=report;
             Put(Card(V(T(L("本机分析","Local analysis"),16,Ink,610),T(r.Finding(),14,Soft,400,true).Space(t:7)),17));
         }
-        if(!LoadVault())return;
-        var ai=vault!.Current;
-        var buttons=H(Btn(ai==null?L("添加配置","Add profile"):L("切换配置","Switch profile"),null,()=>Go(8),plain:true).Space(r:10));
-        if(request!=null)buttons.Children.Add(Btn(L("取消请求","Cancel request"),null,()=>request?.Cancel()));
-        else if(ai!=null&&report!=null)buttons.Children.Add(Btn(L("AI 分析","Analyze"),null,()=>AskAi(ai,report),true));
-        var card=V(Pair(V(T(L("AI 辅助分析","AI analysis"),16,Ink,610),T(ai==null?L("可选 · 仅在确认后发送诊断摘要","Optional · confirm before sending summary"):ai.Name+" · "+ai.Model,13,Soft).Space(t:5)),buttons));
-        if(advice!=null){
-            card.Children.Add(Rule().Space(t:14,b:12));
-            card.Children.Add(T(advisedBy+L(" · 仅供参考，不会自动执行"," · Advice only. No automatic actions."),12,Soft).Space(b:7));
-            card.Children.Add(T(advice,14,Ink,400,true));
-        }
-        if(report!=null)AddRepair(card,report);
+        if(report==null)return;
+        var card=V(T(L("修复建议","Suggested repair"),16,Ink,610));
+        AddRepair(card,report);
         Put(Card(card,17));
     }
 }

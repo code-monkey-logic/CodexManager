@@ -77,8 +77,8 @@ public class CenterTests {
     }
     [Fact]public void BilingualCenter(){
         try{
-            I18n.English=true;Assert.Equal("Notifications",Dashboard.Pages[9]);
-            I18n.English=false;Assert.Equal("控制中心",Dashboard.Pages[0]);Assert.Equal("通知中心",Dashboard.Pages[9]);
+            I18n.English=true;Assert.Equal(9,Dashboard.Pages.Length);Assert.Equal("Notifications",Dashboard.Pages[8]);
+            I18n.English=false;Assert.Equal("控制中心",Dashboard.Pages[0]);Assert.Equal("通知中心",Dashboard.Pages[8]);
         }finally{I18n.English=false;}
     }
 }

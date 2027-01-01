@@ -120,7 +120,6 @@ public partial class Shell {
             (L("外观","Appearance"),L("应用于所有页面","Apply across the app"),Seg([L("浅色","Light"),L("深色","Dark"),L("跟随系统","System")],systemTheme?2:Dark?1:0,SetTheme,78)),
             (L("字体与字号","Text style"),TypeSettings.Summary(),Btn(L("调整字体","Choose font"),null,FontDialog)),
             (L("本机配置","Local setup"),L("扫描程序、验证代理并检查防直连","Find apps and check proxy and protection"),Btn(L("一键初始化","Quick setup"),null,Wizard)),
-            (L("AI 辅助分析","AI analysis"),L("管理平台、账号、模型和 API Key","Manage providers, accounts, models and keys"),Btn(L("AI 服务","AI services"),null,()=>Go(8))),
             (L("软件更新","Updates"),updateNote,Btn(updating?L("请稍候…","Please wait…"):L("检查更新","Check for updates"),null,CheckUpdate)),
             (L("关闭时收至系统托盘","Close to tray"),L("在后台继续监控，右键托盘图标可退出","Monitor in background. Right-click the tray icon to exit."),Toggle(c.Tray,()=>{c.Tray=!c.Tray;Save(L("托盘设置已更新","Tray settings updated"));},L("收至托盘","Close to tray"))));
         if(settingsTab==1)Section(L("监控与守护","Monitoring"),
@@ -141,7 +140,7 @@ public partial class Shell {
                 (L("开机启动","Start at sign-in"),mode==LoginMode.Other?L("检测到其他启动项，修改前将提示确认","Another registration exists. Changes require confirmation."):
                     L("仅当前 Windows 用户登录后生效，不会自动打开 Codex","Applies to this Windows user. Does not launch Codex."),
                     Seg([L("关闭","Off"),L("主窗口","Window"),L("仅托盘","Tray")],(int)mode,SetLogin,small?68:81)),
-                (L("通知与提醒","Notifications"),L("查看连接、故障切换和更新消息","Review network, failover and update messages"),Btn(Dashboard.Pages[9],null,()=>Go(9))));
+                (L("通知与提醒","Notifications"),L("查看连接、故障切换和更新消息","Review network, failover and update messages"),Btn(Dashboard.Pages[8],null,()=>Go(8))));
         }
         var pinnedDefault=c.Apps.Any(a=>a.ProfileId=="default");
         if(settingsTab==2)Section(L("启动与代理","Startup and proxy"),

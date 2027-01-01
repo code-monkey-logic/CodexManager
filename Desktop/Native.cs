@@ -13,7 +13,7 @@ public record Scan(State Info,HashSet<string> Running,Dictionary<string,int> Cou
 public static class Native {
     public static readonly string Alias=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Microsoft\WindowsApps\chatgpt-desktop.exe");
     public const string Range="0.0.0.0-126.255.255.255,128.0.0.0-255.255.255.255,::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff";
-    public const string Prefix="Codex Manager v2 | ";
+    public const string Prefix="Codex Manager v2: ";
     public const string Legacy="Codex-v2rayN prevent direct: ";
     [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr buffer,ref int size,bool sort,int family,int kind,int reserved);
     public static int Port(int value)=>((value&255)<<8)|((value>>8)&255);
@@ -92,6 +92,14 @@ public static class Native {
         }
         return result;
     }
+    public static IEnumerable<string> ProtectedFiles(string file){
+        yield return file;
+        if(!Path.GetFileName(file).Equals("Antigravity.exe",StringComparison.OrdinalIgnoreCase))yield break;
+        foreach(var name in new[]{"language_server.exe","agy-desktop-helper.exe","agy-desktop-rtc.exe"}){
+            var helper=Path.Combine(Path.GetDirectoryName(file)!, "resources","bin",name);
+            if(File.Exists(helper))yield return helper;
+        }
+    }
     public static List<string> CodexPaths(){
         var result=new List<string>();
         try{
@@ -158,7 +166,7 @@ public static class Native {
             if(ids.Count>0)running.Add(app.Id);
             if(app.Id=="codex")ids.UnionWith(procs.Where(p=>p.Name=="codex.exe"&&ids.Contains(p.Parent)).Select(p=>p.Id).ToArray());
             pids[app.Id]=ids;
-            if(app.Block&&app.Id!="codex")paths.Add(app.File);
+            if(app.Block&&app.Id!="codex")paths.AddRange(ProtectedFiles(app.File));
         }
         var observed=new Dictionary<string,Dictionary<int,int>>();
         var details=TrafficMeter.Read(cfg,pids,rows,observed);
@@ -189,6 +197,7 @@ public static class Native {
         if(app.Chromium)info.ArgumentList.Add("--proxy-server="+p.Url);
         foreach(var name in new[]{"HTTP_PROXY","HTTPS_PROXY","ALL_PROXY"}) info.Environment[name]=p.Url;
         info.Environment["NO_PROXY"]="localhost,127.0.0.1,::1";
+        TerminalProxy.Apply(info,app,p);
         return info;
     }
 }

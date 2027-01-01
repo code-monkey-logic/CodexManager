@@ -103,7 +103,7 @@ public partial class Store {
     }
 }
 public partial class Dashboard : ObservableObject {
-    public static string[] Pages=>[L("控制中心","Control Center"),L("应用管理","Apps"),L("代理配置","Proxies"),L("网络监控","Network"),L("安全防护","Protection"),L("连接诊断","Diagnostics"),L("运行日志","Activity"),L("设置","Settings"),L("AI 服务","AI services"),L("通知中心","Notifications")];
+    public static string[] Pages=>[L("控制中心","Control Center"),L("应用管理","Apps"),L("代理配置","Proxies"),L("网络监控","Network"),L("安全防护","Protection"),L("连接诊断","Diagnostics"),L("运行日志","Activity"),L("设置","Settings"),L("通知中心","Notifications")];
     [ObservableProperty] public partial string Title {get;set;}=Pages[0];
     public bool Demo;
     public Config C=new();

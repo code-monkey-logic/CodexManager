@@ -36,7 +36,7 @@ public partial class Shell {
         }finally{busy=false;}
     }
     async Task Tick(){
-        if(!Quiet&&quietUntil>DateTimeOffset.UnixEpoch){quietUntil=DateTimeOffset.UnixEpoch;if(page==9)Draw();}
+        if(!Quiet&&quietUntil>DateTimeOffset.UnixEpoch){quietUntil=DateTimeOffset.UnixEpoch;if(page==8)Draw();}
         if(systemTheme&&Overlay.Visibility!=Visibility.Visible&&WindowsDark()!=Dark){Dark=!Dark;Rebuild();}
         if(vm.Demo||checking||busy||discovering||fixing||starting||probing||routing||batching)return;
         await Refresh(false);
@@ -163,9 +163,6 @@ public partial class Shell {
         if(NodeCore.Special(p.Id)&&vm.Running.Contains(a.Id)){
             await Refresh(false);if(state!=vm||!vm.C.Apps.Contains(a)||p!=vm.C.Resolve(a))return;
         }
-        if(NodeCore.Special(p.Id)&&vm.Running.Contains(a.Id)){
-            Say(L("请先保存工作并完全退出该应用，再启动独立节点线路。","Save work and fully exit the app before launching on this route."));return;
-        }
         if(!File.Exists(a.File)){
             Confirm(L("未找到应用","App missing"),L("请确认应用已经安装并启用执行别名。重新扫描可修复失效的 Codex 路径。","Check installation and execution aliases. Rescan to repair stale Codex paths."),L("重新扫描","Rescan"),async ()=>{HideForm();await Discover();});return;
         }
@@ -176,7 +173,7 @@ public partial class Shell {
             Say(L("正在核对代理与防直连设置…","Checking proxy and protection…"));
             if(a.Block){
                 bool ok=await Task.Run(()=>{
-                    if(a.Id!="codex")return Ready(a.File);
+                    if(a.Id!="codex")return ProtectedFiles(a.File).All(Ready);
                     var files=CodexPaths();
                     return Complete(files)&&files.All(Ready);
                 });
@@ -195,6 +192,10 @@ public partial class Shell {
             if(vm!=state||!vm.C.Apps.Contains(a)||p!=vm.C.Resolve(a))return;
             if(NodeCore.Special(p.Id)&&!CoreFor(p.Port).Owns(p.Id)){Say(L("独立节点已停止，取消启动","Node stopped. Launch canceled."));return;}
             if(probe.Ms==null||!Listening(p.Port)){Say(probe.Note+L("，已取消启动",". Launch canceled."));return;}
+            if(NodeCore.Special(p.Id)&&vm.Running.Contains(a.Id)){
+                Say(vm.Counts.GetValueOrDefault(a.Id)>0?L("代理已就绪，应用已连接该线路。","Proxy ready, app connected."):
+                    L("代理已就绪。应用正在运行，若需切换线路，请保存工作并完全退出后重新打开。","Proxy ready. Save and fully quit the running app before switching routes."));return;
+            }
             using var proc=Process.Start(LaunchInfo(a,p))??throw new IOException(L("系统未返回启动进程","No process returned"));
             Record(L("已发送启动请求 · ","Launch requested · ")+a.Name);Say(L("已请求打开 ","Requested ")+a.Name);await Task.Delay(1500);await Refresh(false);
             Say(vm.Running.Contains(a.Id)?a.Name+L(" 正在运行 · 已观察到 "," running · Observed ")+vm.Counts.GetValueOrDefault(a.Id)+L(" 条代理连接"," proxy connections"):L("尚未检测到 ","No process detected for ")+a.Name+L(" 进程，请查看运行日志",". Check Activity."));

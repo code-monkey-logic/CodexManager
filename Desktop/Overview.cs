@@ -31,12 +31,6 @@ public partial class Shell {
         ctrl.HorizontalAlignment=HorizontalAlignment.Left;
         hero.Children.Add(ctrl);
         Put(CenterTop(hero),14);Put(Metrics(),14);RouteCard();PaintObserved();
-        var grid=new Grid();
-        grid.ColumnDefinitions.Add(new(){Width=new(1.57,GridUnitType.Star)});
-        grid.ColumnDefinitions.Add(new(){Width=new(15)});
-        grid.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});
-        var chart=Graph(false);
-        grid.Children.Add(chart);
         var apps=V(Pair(T(L("受管应用","Managed apps"),17,Ink,630),Btn(L("查看全部","View all"),null,()=>Go(1),plain:true)).Space(b:5));
         var selected=vm.C.Apps.Take(4).ToArray();
         for(int j=0;j<selected.Length;j++){
@@ -61,7 +55,7 @@ public partial class Shell {
             }
             apps.Children.Add(Btn(L("添加应用","Add app"),"Add",()=>EditApp(null),plain:true).Space(t:9));
         }
-        var appCard=Card(apps,0);appCard.Padding=new(small?15:21,15,small?15:21,14);Grid.SetColumn(appCard,2);grid.Children.Add(appCard);Put(grid,0);
+        var appCard=Card(apps,0);appCard.Padding=new(small?15:21,15,small?15:21,14);Put(appCard,0);
     }
     UIElement Metric(string glyph,string label,string val,string suffix,string color,int destination){
         var value=T(val,val.Length>=3&&!char.IsDigit(val[0])?20:26,Ink,620);

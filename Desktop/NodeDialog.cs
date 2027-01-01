@@ -7,6 +7,14 @@ public partial class Shell {
         return value;
     }
     NodeCore core=>CoreFor(NodeCore.Port);
+    internal static bool RunningAt(string file){
+        bool found=false;
+        foreach(var proc in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(file)))using(proc){
+            try{if(string.Equals(proc.MainModule?.FileName,file,StringComparison.OrdinalIgnoreCase))found=true;}
+            catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}
+        }
+        return found;
+    }
     async Task<bool> EnsureNode(Profile p){
         var core=CoreFor(p.Port);
         if(core.Owns(p.Id))return true;
@@ -16,12 +24,24 @@ public partial class Shell {
         try{
             var root=NodeCore.Root(vm.C.Client);
             string binary=NodeCore.Binary(root);
-            var running=Process.GetProcessesByName("xray");
-            bool trusted=false;
-            foreach(var proc in running)using(proc){
-                try{if(string.Equals(proc.MainModule?.FileName,binary,StringComparison.OrdinalIgnoreCase))trusted=true;}catch{}
+            var cfg=vm.C;
+            var client=Path.Combine(root,"v2rayN.exe");
+            if(!File.Exists(binary)){Say(L("缺少 v2rayN 的 Xray 内核，请检查安装目录。","Xray binary missing."));return false;}
+            if(!RunningAt(binary)){
+                if(!RunningAt(client)){
+                    if(!string.Equals(client,cfg.Client,StringComparison.OrdinalIgnoreCase)||
+                       !string.Equals(client,cfg.ApprovedClient,StringComparison.OrdinalIgnoreCase)){
+                        Say(L("请先在设置中确认 v2rayN 路径，或手动启动一次。","Verify the v2rayN client or start it manually."));return false;
+                    }
+                    StartFile(client);
+                }
+                Say(L("正在等待 v2rayN 启动 Xray…","Waiting for Xray…"));
+                for(int i=0;i<80&&!RunningAt(binary);i++){
+                    await Task.Delay(250);
+                    if(vm.C!=cfg||!string.Equals(cfg.Client,client,StringComparison.OrdinalIgnoreCase))return false;
+                }
+                if(!RunningAt(binary)){Say(L("等待 Xray 超时，请检查 v2rayN 当前内核和权限。","Xray timeout. Check core and permissions."));return false;}
             }
-            if(!trusted){Say(L("请先启动 v2rayN 并使用其 Xray 内核，再重试。","Start v2rayN with its Xray core first."));return false;}
             await core.Start(root,p.Id);
             return true;
         }catch{

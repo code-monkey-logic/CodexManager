@@ -73,7 +73,7 @@ public partial class Shell {
         var status=Item("Codex Manager",()=>Restore(0));
         var heading=new System.Drawing.Font(menu.Font,System.Drawing.FontStyle.Bold);
         status.Font=heading;menu.Disposed+=(_,_)=>heading.Dispose();
-        var inbox=Item(Dashboard.Pages[9],()=>Restore(9));
+        var inbox=Item(Dashboard.Pages[8],()=>Restore(8));
         menu.Items.Add(new Forms.ToolStripSeparator());
         var launch=Item(L("启动 Codex","Start Codex"),()=>{Restore(0);StartTarget(vm.C.Apps.First(a=>a.Id=="codex"));});
         var routes=Item(L("切换默认代理","Switch default proxy"),()=>{});
@@ -89,7 +89,6 @@ public partial class Shell {
         var monitor=Item("",ToggleMonitor);
         menu.Items.Add(new Forms.ToolStripSeparator());
         Item(Dashboard.Pages[3],()=>Restore(3));
-        Item(Dashboard.Pages[8],()=>Restore(8));
         var mute=Item("",ToggleQuiet);
         Item(Dashboard.Pages[7],()=>Restore(7));
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -97,7 +96,7 @@ public partial class Shell {
         menu.Opening+=(_,_)=>{
             bool free=!Exclusive&&Overlay.Visibility!=Visibility.Visible;
             status.Text=Dashboard.Pages[0]+"   ·   "+vm.Health;
-            inbox.Text=Dashboard.Pages[9]+"   ("+Unread+")";
+            inbox.Text=Dashboard.Pages[8]+"   ("+Unread+")";
             launch.Text=vm.Running.Contains("codex")?L("打开 Codex","Open Codex"):L("启动 Codex","Start Codex");
             launch.Enabled=speed.Enabled=inspect.Enabled=routes.Enabled=free;
             routes.Text=L("默认代理","Default proxy")+"   ·   "+vm.Current.Name.Replace("&","&&");
@@ -116,6 +115,6 @@ public partial class Shell {
         };
         tray.ContextMenuStrip=menu;
         tray.DoubleClick+=(_,_)=>Restore(0);
-        tray.BalloonTipClicked+=(_,_)=>Restore(9);
+        tray.BalloonTipClicked+=(_,_)=>Restore(8);
     }
 }

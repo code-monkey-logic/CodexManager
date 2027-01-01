@@ -67,19 +67,19 @@ public partial class Shell {
     void RefreshBell(){
         if(bell==null)return;
         var icons=new Grid();
-        icons.Children.Add(Glyph("Alert",()=>Go(9),Dashboard.Pages[9],false));
+        icons.Children.Add(Glyph("Alert",()=>Go(8),Dashboard.Pages[8],false));
         if(Unread>0){
             var count=Box(T(Unread>99?"99+":Unread.ToString(),10,"#FFFFFF",650),Red,9);
             count.Padding=new(5,1,5,2);count.HorizontalAlignment=HorizontalAlignment.Right;count.VerticalAlignment=VerticalAlignment.Top;
             count.IsHitTestVisible=false;icons.Children.Add(count.Space(r:-5,t:-5));
         }
-        bell.Content=icons;bell.ToolTip=Dashboard.Pages[9]+" · Ctrl+N";
+        bell.Content=icons;bell.ToolTip=Dashboard.Pages[8]+" · Ctrl+N";
     }
     void ToggleQuiet(){
         if(render)return;
         var next=Quiet?DateTimeOffset.UnixEpoch:DateTimeOffset.UtcNow.AddHours(1);
         store!.SetQuiet(next);quietUntil=next;
-        if(page==9)Draw();
+        if(page==8)Draw();
         Say(Quiet?L("已暂停弹窗，通知仍会保留","Pop-ups muted. Messages are still saved."):L("已恢复提醒","Alerts resumed"));
     }
     void Publish(int destination,string text,bool warning=false,bool popup=false){
@@ -87,7 +87,7 @@ public partial class Shell {
         try{
             bool fresh=store.Post(destination,text,warning,DateTimeOffset.Now);
             messages=store.Inbox();RefreshBell();
-            if(page==9)Draw();
+            if(page==8)Draw();
             if(fresh&&popup&&vm.C.Alerts&&!Quiet)
                 tray?.ShowBalloonTip(3500,"Codex Manager · "+Dashboard.Pages[destination],text,
                     warning?System.Windows.Forms.ToolTipIcon.Warning:System.Windows.Forms.ToolTipIcon.Info);
@@ -115,7 +115,7 @@ public partial class Shell {
             empty.HorizontalAlignment=HorizontalAlignment.Center;box.Children.Add(empty.Space(t:48,b:48));
         }
         foreach(var msg in filtered){
-            var dest=msg.Destination;
+            var dest=msg.Destination==8?6:msg.Destination;
             var label=T(msg.Text,14,msg.Seen?Soft:Ink,msg.Seen?400:550,true);
             var details=V(label,T(Dashboard.Pages[dest]+"   ·   "+msg.At.ToString("MM-dd HH:mm:ss")+(msg.Count>1?"   × "+msg.Count:""),12.5,Soft).Space(t:5));
             var row=new DockPanel();
